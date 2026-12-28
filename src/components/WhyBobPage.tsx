@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Film } from 'lucide-react';
 import type { BobMode } from '../types';
 import { WHY_BOB_REASONS } from '../utils/bobLogic';
 import { Bob } from './Bob';
@@ -7,7 +7,25 @@ import { Bob } from './Bob';
 interface WhyBobPageProps {
   mode: BobMode;
   onTalkToBob: () => void;
+  scrollToTrailers?: boolean;
 }
+
+const BOB_VIDEOS = [
+  {
+    id: 'trailer-1',
+    badge: 'FEATURE 01',
+    title: 'Bob: The Trailer',
+    subtitle: 'Three letters. Zero fuss. Meet Bob.',
+    src: '/videos/Bob_The_Trailer.mp4',
+  },
+  {
+    id: 'trailer-2',
+    badge: 'FEATURE 02',
+    title: 'Bob 2: An Excellent AI',
+    subtitle: 'The sequel. Same Bob, sharper focus.',
+    src: '/videos/Bob_2_An_Excellent_AI.mp4',
+  },
+] as const;
 
 const TRAILER_SECTIONS = [
   {
@@ -154,12 +172,16 @@ function SectionVisual({ id, mode }: { id: (typeof TRAILER_SECTIONS)[number]['id
   );
 }
 
-export function WhyBobPage({ mode, onTalkToBob }: WhyBobPageProps) {
+export function WhyBobPage({ mode, onTalkToBob, scrollToTrailers = false }: WhyBobPageProps) {
   const isPro = mode === 'pro';
+  const accent = isPro ? '#FFD16B' : '#E0472E';
   const scrollWrapRef = useRef<HTMLDivElement | null>(null);
+  const trailersSectionRef = useRef<HTMLElement | null>(null);
   const reasonsSectionRef = useRef<HTMLDivElement | null>(null);
   const reasonRefs = useRef<Array<HTMLElement | null>>([]);
+  const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
   const [activeIndex, setActiveIndex] = useState(0);
+  const [playingVideoId, setPlayingVideoId] = useState<string | null>(null);
   const [scrollSpeed, setScrollSpeed] = useState(1);
 
   const reducedMotion = useMemo(() => {
@@ -168,8 +190,21 @@ export function WhyBobPage({ mode, onTalkToBob }: WhyBobPageProps) {
   }, []);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+    if (scrollToTrailers && trailersSectionRef.current) {
+      trailersSectionRef.current.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [scrollToTrailers, reducedMotion]);
+
+  const handleVideoPlay = (activeId: string) => {
+    setPlayingVideoId(activeId);
+    for (const [id, el] of Object.entries(videoRefs.current)) {
+      if (id !== activeId && el && !el.paused) {
+        el.pause();
+      }
+    }
+  };
 
   useEffect(() => {
     let rafId: number | null = null;
@@ -259,7 +294,7 @@ export function WhyBobPage({ mode, onTalkToBob }: WhyBobPageProps) {
       </header>
 
       {/* Opening trailer hero */}
-      <section className="min-h-[68vh] flex flex-col items-center justify-center px-6 py-12 text-center">
+      <section className="min-h-[62vh] flex flex-col items-center justify-center px-6 py-12 text-center">
         <Bob mood="happy" mode={mode} size={136} className="mb-6" />
         <p className="text-xs tracking-[0.22em] text-[#8C8C92] mb-4">
           A SHORT FEATURE PRESENTATION
@@ -274,6 +309,84 @@ export function WhyBobPage({ mode, onTalkToBob }: WhyBobPageProps) {
         <p className="mt-6 text-sm md:text-base text-[#8C8C92] max-w-md">
           Scroll down. It does not take forty-seven paragraphs.
         </p>
+      </section>
+
+      {/* Cinema double-feature: both Bob videos */}
+      <section
+        id="bob-trailers"
+        ref={trailersSectionRef}
+        className="px-5 md:px-10 pb-16 pt-2 max-w-6xl mx-auto scroll-mt-20"
+        aria-labelledby="bob-trailers-heading"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-[11px] tracking-[0.2em] text-[#8C8C92] uppercase">
+              <Film className="w-3.5 h-3.5" style={{ color: accent }} />
+              <span>Double Feature</span>
+            </p>
+            <h2
+              id="bob-trailers-heading"
+              className="font-bob-display text-2xl sm:text-3xl tracking-tight text-[#F5F2EC] mt-1"
+            >
+              Watch the trailers
+            </h2>
+          </div>
+          <p className="text-xs text-[#8C8C92]">
+            Two short films. Press play on either.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {BOB_VIDEOS.map((video) => {
+            const isPlaying = playingVideoId === video.id;
+            return (
+              <article
+                key={video.id}
+                className="rounded-3xl bg-[#101015] p-3 sm:p-4 transition-shadow"
+                style={{
+                  boxShadow: isPlaying
+                    ? `0 0 0 1px ${accent}99, 0 18px 48px -18px ${accent}44`
+                    : '0 0 0 1px rgba(245,242,236,0.1)',
+                }}
+              >
+                <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black">
+                  <video
+                    ref={(el) => {
+                      videoRefs.current[video.id] = el;
+                    }}
+                    src={video.src}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    onPlay={() => handleVideoPlay(video.id)}
+                    onPause={() => {
+                      setPlayingVideoId((curr) => (curr === video.id ? null : curr));
+                    }}
+                    onEnded={() => {
+                      setPlayingVideoId((curr) => (curr === video.id ? null : curr));
+                    }}
+                    className="w-full h-full object-contain bg-black"
+                    aria-label={video.title}
+                  />
+                </div>
+                <div className="mt-3.5 px-1 flex items-start justify-between gap-3">
+                  <div>
+                    <span
+                      className="text-[10px] font-mono tracking-[0.18em] uppercase"
+                      style={{ color: accent }}
+                    >
+                      {video.badge}
+                    </span>
+                    <h3 className="font-bob-display text-lg text-[#F5F2EC] leading-snug mt-0.5">
+                      {video.title}
+                    </h3>
+                    <p className="text-xs text-[#8C8C92] mt-0.5">{video.subtitle}</p>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
       </section>
 
       {/* Four trailer-style Anton title sections with bespoke visual moments and tight pacing */}

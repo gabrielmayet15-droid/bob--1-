@@ -4,6 +4,7 @@ import {
   Copy,
   ExternalLink,
   FileText,
+  Film,
   History,
   LogIn,
   RotateCcw,
@@ -74,6 +75,7 @@ export default function App() {
   } = useFirebaseAuth();
 
   const [view, setView] = useState<AppView>('chat');
+  const [scrollToTrailers, setScrollToTrailers] = useState(false);
   const [mode, setMode] = useState<BobMode>(() => loadMode());
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => loadSoundEnabled());
   const [sessions, setSessions] = useState<ChatSession[]>(() => loadSessions());
@@ -949,7 +951,9 @@ export default function App() {
         <AmbientBackdrop mode={mode} bobCentered={false} />
         <WhyBobPage
           mode={mode}
+          scrollToTrailers={scrollToTrailers}
           onTalkToBob={() => {
+            setScrollToTrailers(false);
             setView('chat');
             setComposerFocusTick((t) => t + 1);
           }}
@@ -985,7 +989,10 @@ export default function App() {
         <nav className="flex items-center gap-1 sm:gap-2" aria-label="Primary">
           <button
             type="button"
-            onClick={() => setView('why')}
+            onClick={() => {
+              setScrollToTrailers(false);
+              setView('why');
+            }}
             className="px-2.5 sm:px-3 py-2 text-xs sm:text-sm text-[#8C8C92] hover:text-[#F5F2EC] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             Why Bob?
@@ -1179,6 +1186,19 @@ export default function App() {
             <div className="mt-9">
               <ModeToggle mode={mode} onChange={handleModeChange} showCaption />
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setScrollToTrailers(true);
+                setView('why');
+              }}
+              className="mt-5 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs text-[#8C8C92] hover:text-[#F5F2EC] bg-white/[0.04] hover:bg-white/[0.08] transition-colors cursor-pointer"
+              style={{ boxShadow: '0 0 0 1px rgba(245,242,236,0.08)' }}
+            >
+              <Film className="w-3.5 h-3.5" style={{ color: isPro ? '#FFD16B' : '#E0472E' }} />
+              <span>Watch the trailers</span>
+            </button>
           </div>
         </main>
       ) : (
