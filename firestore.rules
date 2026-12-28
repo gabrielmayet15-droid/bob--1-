@@ -1,0 +1,193 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, pathUserId) {
+      return data.keys().hasAll(['userId', 'displayName', 'preferredMode', 'soundEnabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'displayName', 'preferredMode', 'soundEnabled', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == pathUserId
+        && data.userId == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() <= 80
+        && data.preferredMode is string
+        && (data.preferredMode == 'regular' || data.preferredMode == 'pro')
+        && data.soundEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatThread(data, pathChatId) {
+      return data.keys().hasAll(['chatId', 'ownerId', 'title', 'messageCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['chatId', 'ownerId', 'title', 'messageCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.chatId)
+        && data.chatId == pathChatId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 100
+        && data.messageCount is int
+        && data.messageCount >= 0
+        && data.messageCount <= 5000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStringList(val, maxSize) {
+      return val is list
+        && val.size() <= maxSize
+        && (val.size() == 0 || val[0] is string);
+    }
+
+    function isValidChatMessage(data, pathChatId, pathMessageId) {
+      return data.keys().hasAll([
+          'messageId', 'chatId', 'ownerId', 'role', 'text',
+          'mode', 'error', 'stopped', 'attachmentNames',
+          'sourceUrls', 'sourceTitles', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'messageId', 'chatId', 'ownerId', 'role', 'text',
+          'mode', 'error', 'stopped', 'attachmentNames',
+          'sourceUrls', 'sourceTitles', 'createdAt'
+        ])
+        && isValidId(data.messageId)
+        && data.messageId == pathMessageId
+        && isValidId(data.chatId)
+        && data.chatId == pathChatId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.role is string
+        && (data.role == 'user' || data.role == 'assistant')
+        && data.text is string
+        && data.text.size() <= 16000
+        && data.mode is string
+        && (data.mode == 'regular' || data.mode == 'pro')
+        && data.error is bool
+        && data.stopped is bool
+        && isValidStringList(data.attachmentNames, 3)
+        && isValidStringList(data.sourceUrls, 6)
+        && isValidStringList(data.sourceTitles, 6)
+        && data.sourceUrls.size() == data.sourceTitles.size()
+        && data.createdAt is timestamp;
+    }
+
+    function ownsParentChat(chatId) {
+      return get(/databases/$(database)/documents/chats/$(chatId)).data.ownerId == request.auth.uid;
+    }
+
+    function ownsParentChatAfter(chatId) {
+      return existsAfter(/databases/$(database)/documents/chats/$(chatId))
+        && getAfter(/databases/$(database)/documents/chats/$(chatId)).data.ownerId == request.auth.uid;
+    }
+
+    // Users collection — strictly private to owner (no list)
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredMode', 'soundEnabled', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Chats collection — owner-scoped metadata
+    match /chats/{chatId} {
+      allow get: if isVerified() && isValidId(chatId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(chatId)
+        && isValidChatThread(incoming(), chatId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(chatId)
+        && isValidChatThread(incoming(), chatId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().chatId == existing().chatId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: rename chat
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt'])
+          // Action: append message counter update
+          || incoming().diff(existing()).affectedKeys().hasOnly(['messageCount', 'updatedAt'])
+          // Action: update title + counter together
+          || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'messageCount', 'updatedAt'])
+        );
+      allow delete: if isVerified() && isValidId(chatId) && existing().ownerId == request.auth.uid;
+
+      // Messages subcollection — Master Gate checks parent ownership
+      match /messages/{messageId} {
+        allow get: if isVerified()
+          && isValidId(chatId)
+          && isValidId(messageId)
+          && existing().ownerId == request.auth.uid
+          && ownsParentChat(chatId);
+        allow list: if isVerified()
+          && existing().ownerId == request.auth.uid
+          && ownsParentChat(chatId);
+        allow create: if isVerified()
+          && isValidId(chatId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming(), chatId, messageId)
+          && incoming().createdAt == request.time
+          && ownsParentChatAfter(chatId);
+        allow update: if isVerified()
+          && isValidId(chatId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming(), chatId, messageId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().chatId == existing().chatId
+          && incoming().messageId == existing().messageId
+          && incoming().createdAt == existing().createdAt
+          && ownsParentChat(chatId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['text', 'error', 'stopped', 'sourceUrls', 'sourceTitles', 'mode']);
+        allow delete: if isVerified()
+          && isValidId(chatId)
+          && isValidId(messageId)
+          && existing().ownerId == request.auth.uid
+          && ownsParentChat(chatId);
+      }
+    }
+  }
+}

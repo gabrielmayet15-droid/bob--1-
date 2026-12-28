@@ -1,0 +1,416 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+import type { BobMode } from '../types';
+import { WHY_BOB_REASONS } from '../utils/bobLogic';
+import { Bob } from './Bob';
+
+interface WhyBobPageProps {
+  mode: BobMode;
+  onTalkToBob: () => void;
+}
+
+const TRAILER_SECTIONS = [
+  {
+    id: 'letters',
+    title: 'THREE LETTERS. TWO, IF YOU REUSE THE B.',
+    caption: 'Compact enough to remember before breakfast.',
+  },
+  {
+    id: 'palindrome',
+    title: 'FORWARDS: BOB. BACKWARDS: BOB.',
+    caption: 'Symmetry is cheaper than branding.',
+  },
+  {
+    id: 'honest',
+    title: 'NO IDEA. LET ME CHECK.',
+    caption: 'Honesty first. Search links underneath when available.',
+  },
+  {
+    id: 'five',
+    title: 'BOB WANTS YOU HOME BY FIVE.',
+    caption: 'Get the answer. Close the laptop. Go outside.',
+  },
+] as const;
+
+function SectionVisual({ id, mode }: { id: (typeof TRAILER_SECTIONS)[number]['id']; mode: BobMode }) {
+  const isPro = mode === 'pro';
+  const accent = isPro ? '#FFD16B' : '#E0472E';
+
+  if (id === 'letters') {
+    return (
+      <div className="mt-8 flex flex-col items-center gap-3" aria-hidden="true">
+        <div className="flex items-center gap-3 sm:gap-4">
+          {['B', 'O', 'B'].map((letter, idx) => (
+            <div
+              key={`${letter}-${idx}`}
+              className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl flex items-center justify-center font-bob-trailer text-4xl sm:text-5xl"
+              style={{
+                backgroundColor: idx === 1 ? '#18181F' : `${accent}1F`,
+                color: idx === 1 ? '#F5F2EC' : accent,
+                boxShadow:
+                  idx === 1
+                    ? '0 0 0 1px rgba(245,242,236,0.12)'
+                    : `0 0 0 1px ${accent}55`,
+              }}
+            >
+              {letter}
+            </div>
+          ))}
+        </div>
+        <svg viewBox="0 0 220 28" className="w-48 sm:w-56 h-7 overflow-visible">
+          <path
+            d="M 28 2 Q 110 34 192 2"
+            fill="none"
+            stroke={accent}
+            strokeWidth="1.6"
+            strokeDasharray="4 4"
+            opacity="0.75"
+          />
+          <text
+            x="110"
+            y="26"
+            textAnchor="middle"
+            fill="#8C8C92"
+            fontSize="10"
+            fontFamily="Archivo, sans-serif"
+            letterSpacing="1.2"
+          >
+            REUSED B
+          </text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (id === 'palindrome') {
+    return (
+      <div className="mt-8 flex items-center justify-center gap-5 sm:gap-7" aria-hidden="true">
+        <span className="font-bob-trailer text-3xl sm:text-4xl tracking-widest text-[#F5F2EC]">
+          BOB
+        </span>
+        <div className="relative flex flex-col items-center">
+          <Bob mood="idle" mode={mode} size={96} />
+          <span
+            className="mt-1 h-[1px] w-16 rounded-full"
+            style={{ backgroundColor: accent, opacity: 0.65 }}
+          />
+        </div>
+        <span
+          className="font-bob-trailer text-3xl sm:text-4xl tracking-widest"
+          style={{ color: accent, transform: 'scaleX(-1)' }}
+        >
+          BOB
+        </span>
+      </div>
+    );
+  }
+
+  if (id === 'honest') {
+    return (
+      <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-5" aria-hidden="true">
+        <Bob mood="thinking" mode={mode} size={104} />
+        <div
+          className="rounded-2xl bg-[#131318] px-5 py-3.5 text-left max-w-[260px]"
+          style={{ boxShadow: '0 0 0 1px rgba(245,242,236,0.1)' }}
+        >
+          <p className="text-xs text-[#8C8C92]">When live search is unavailable</p>
+          <p className="text-sm text-[#F5F2EC] mt-1 leading-snug">
+            &ldquo;No idea—I can&apos;t see live data yet. Here&apos;s where to check.&rdquo;
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-8 flex items-center justify-center gap-6" aria-hidden="true">
+      <Bob mood="sleepy" mode={mode} size={96} />
+      <div className="flex flex-col items-center gap-1.5">
+        <svg viewBox="0 0 80 80" className="w-16 h-16 sm:w-20 sm:h-20">
+          <circle
+            cx="40"
+            cy="40"
+            r="34"
+            fill="#111116"
+            stroke="rgba(245,242,236,0.16)"
+            strokeWidth="2"
+          />
+          {/* 12 / 3 / 6 / 9 ticks */}
+          <line x1="40" y1="12" x2="40" y2="17" stroke="#8C8C92" strokeWidth="2" strokeLinecap="round" />
+          <line x1="68" y1="40" x2="63" y2="40" stroke="#8C8C92" strokeWidth="2" strokeLinecap="round" />
+          <line x1="40" y1="68" x2="40" y2="63" stroke="#8C8C92" strokeWidth="2" strokeLinecap="round" />
+          <line x1="12" y1="40" x2="17" y2="40" stroke="#8C8C92" strokeWidth="2" strokeLinecap="round" />
+          {/* Minute hand at 12 */}
+          <line x1="40" y1="40" x2="40" y2="19" stroke="#F5F2EC" strokeWidth="2.4" strokeLinecap="round" />
+          {/* Hour hand pointing right at 5 */}
+          <line x1="40" y1="40" x2="50" y2="57" stroke={accent} strokeWidth="3" strokeLinecap="round" />
+          <circle cx="40" cy="40" r="3" fill={accent} />
+        </svg>
+        <span className="text-[11px] tabular-nums tracking-[0.16em] text-[#8C8C92]">
+          17:00
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function WhyBobPage({ mode, onTalkToBob }: WhyBobPageProps) {
+  const isPro = mode === 'pro';
+  const scrollWrapRef = useRef<HTMLDivElement | null>(null);
+  const reasonsSectionRef = useRef<HTMLDivElement | null>(null);
+  const reasonRefs = useRef<Array<HTMLElement | null>>([]);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [scrollSpeed, setScrollSpeed] = useState(1);
+
+  const reducedMotion = useMemo(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }, []);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  useEffect(() => {
+    let rafId: number | null = null;
+
+    const measure = () => {
+      rafId = null;
+      const centerY = window.innerHeight * 0.52;
+      let bestIdx = 0;
+      let bestDist = Number.POSITIVE_INFINITY;
+
+      reasonRefs.current.forEach((el, idx) => {
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        const elCenter = rect.top + rect.height / 2;
+        const dist = Math.abs(elCenter - centerY);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = idx;
+        }
+      });
+
+      setActiveIndex(bestIdx);
+
+      const listEl = reasonsSectionRef.current;
+      if (listEl) {
+        const rect = listEl.getBoundingClientRect();
+        const progress = Math.max(
+          0,
+          Math.min(1, (-rect.top + window.innerHeight * 0.3) / Math.max(1, rect.height)),
+        );
+        setScrollSpeed(1 + progress * progress * 2.8);
+      }
+    };
+
+    const onScroll = () => {
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(measure);
+      }
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    measure();
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
+
+  const displayedNumber = String(activeIndex + 1).padStart(2, '0');
+  const firstThirtyNine = WHY_BOB_REASONS.slice(0, 39);
+  const finale = WHY_BOB_REASONS[39];
+
+  return (
+    <div ref={scrollWrapRef} className="relative z-10 min-h-screen w-full text-[#F5F2EC]">
+      {/* Minimal sticky trailer bar */}
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-4 px-5 md:px-10 py-4 bg-black/85">
+        <button
+          type="button"
+          onClick={onTalkToBob}
+          className="inline-flex items-center gap-2 text-sm text-[#8C8C92] hover:text-[#F5F2EC] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to Bob</span>
+        </button>
+
+        <span
+          className="font-bob-display text-sm tracking-tight whitespace-nowrap shrink-0"
+          style={{ color: isPro ? '#FFD16B' : '#F5F2EC' }}
+        >
+          Bob
+        </span>
+
+        <button
+          type="button"
+          onClick={onTalkToBob}
+          className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            isPro
+              ? 'bg-[#FFD16B] text-[#111115] hover:bg-[#FFDC8C]'
+              : 'bg-[#E0472E] text-white hover:bg-[#EE563C]'
+          }`}
+        >
+          Talk to Bob
+        </button>
+      </header>
+
+      {/* Opening trailer hero */}
+      <section className="min-h-[68vh] flex flex-col items-center justify-center px-6 py-12 text-center">
+        <Bob mood="happy" mode={mode} size={136} className="mb-6" />
+        <p className="text-xs tracking-[0.22em] text-[#8C8C92] mb-4">
+          A SHORT FEATURE PRESENTATION
+        </p>
+        <h1
+          className={`font-bob-trailer uppercase leading-[0.94] max-w-5xl text-[clamp(3.2rem,9.5vw,7.8rem)] trailer-sweep-text ${
+            isPro ? 'trailer-sweep-text-pro' : ''
+          }`}
+        >
+          WHY BOB?
+        </h1>
+        <p className="mt-6 text-sm md:text-base text-[#8C8C92] max-w-md">
+          Scroll down. It does not take forty-seven paragraphs.
+        </p>
+      </section>
+
+      {/* Four trailer-style Anton title sections with bespoke visual moments and tight pacing */}
+      <div className="divide-y divide-white/[0.06] max-w-5xl mx-auto">
+        {TRAILER_SECTIONS.map((section, idx) => (
+          <section
+            key={section.id}
+            className="min-h-[52vh] flex flex-col items-center justify-center px-6 md:px-12 py-14 text-center"
+          >
+            <span className="text-xs tabular-nums tracking-[0.2em] text-[#8C8C92] mb-4">
+              {String(idx + 1).padStart(2, '0')} / 04
+            </span>
+            <h2
+              className={`font-bob-trailer uppercase leading-[0.96] max-w-4xl text-[clamp(2.4rem,6.8vw,5.8rem)] trailer-sweep-text ${
+                isPro ? 'trailer-sweep-text-pro' : ''
+              }`}
+              style={{ animationDelay: `${idx * -1.1}s` }}
+            >
+              {section.title}
+            </h2>
+            <p className="mt-4 text-sm md:text-base text-[#8C8C92] max-w-lg">
+              {section.caption}
+            </p>
+            <SectionVisual id={section.id} mode={mode} />
+          </section>
+        ))}
+      </div>
+
+      {/* 40 Reasons list that accelerates smoothly with live counter and crisp spacing */}
+      <section ref={reasonsSectionRef} className="relative px-6 md:px-12 pt-16 pb-12">
+        <div className="max-w-4xl mx-auto">
+          <div className="sticky top-[68px] z-20 flex items-baseline justify-between py-3.5 mb-6 bg-black/90 border-b border-white/10">
+            <p className="text-xs tracking-[0.18em] text-[#8C8C92] uppercase">
+              Reasons to pick Bob
+            </p>
+            <div
+              data-testid="why-bob-counter"
+              aria-live="polite"
+              className="flex items-baseline gap-2 tabular-nums"
+            >
+              <span
+                className="font-bob-trailer text-3xl md:text-4xl leading-none"
+                style={{ color: isPro ? '#FFD16B' : '#E0472E' }}
+              >
+                {displayedNumber}
+              </span>
+              <span className="text-sm text-[#8C8C92]">/ 40</span>
+              <span className="ml-2 text-[11px] text-[#8C8C92] hidden sm:inline">
+                {scrollSpeed.toFixed(1)}×
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col items-center text-center">
+            {firstThirtyNine.map((reason, idx) => {
+              const progress = idx / 38;
+              // Tight, steady rhythm that accelerates cleanly as you scroll
+              const padY = reducedMotion ? 16 : Math.round(28 - progress * 16);
+              const isCurrent = idx === activeIndex;
+              const scaleVal = reducedMotion ? 1 : isCurrent ? 1.02 : 0.97;
+              const textOpacity = reducedMotion ? 1 : isCurrent ? 1 : 0.72;
+
+              return (
+                <div
+                  key={reason}
+                  ref={(el) => {
+                    reasonRefs.current[idx] = el;
+                  }}
+                  style={{
+                    paddingTop: `${padY}px`,
+                    paddingBottom: `${padY}px`,
+                    transform: `scale(${scaleVal})`,
+                    opacity: textOpacity,
+                    transition: reducedMotion
+                      ? 'none'
+                      : `transform ${Math.max(100, 240 - Math.round(progress * 120))}ms ease-out, opacity 200ms ease-out`,
+                  }}
+                  className="w-full max-w-3xl border-b border-white/[0.04]"
+                >
+                  <div className="flex items-baseline justify-center gap-4 md:gap-5">
+                    <span className="text-xs font-mono tabular-nums text-[#8C8C92] shrink-0">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <p
+                      className={`font-bob-display tracking-tight leading-[1.16] ${
+                        progress > 0.65 ? 'text-lg md:text-2xl' : 'text-xl md:text-3xl'
+                      }`}
+                    >
+                      {reason}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Reason 40 zoomed in alone on the screen */}
+      <section
+        ref={(el) => {
+          reasonRefs.current[39] = el;
+        }}
+        className="min-h-[85vh] flex flex-col items-center justify-center px-6 text-center"
+      >
+        <p className="text-xs font-mono tabular-nums tracking-[0.22em] text-[#8C8C92] mb-5">
+          40 / 40
+        </p>
+        <h2
+          className={`font-bob-trailer uppercase leading-[0.88] text-[clamp(3.6rem,14vw,11rem)] trailer-sweep-text ${
+            isPro ? 'trailer-sweep-text-pro' : ''
+          }`}
+          style={{
+            transform: reducedMotion ? 'none' : activeIndex === 39 ? 'scale(1.04)' : 'scale(0.94)',
+            transition: 'transform 560ms cubic-bezier(0.22, 1, 0.36, 1)',
+          }}
+        >
+          {finale}
+        </h2>
+
+        <button
+          type="button"
+          onClick={onTalkToBob}
+          className={`mt-12 inline-flex items-center gap-2.5 rounded-full px-8 py-4 text-sm md:text-base font-semibold transition-transform hover:scale-[1.03] active:scale-[0.98] cursor-pointer ${
+            isPro
+              ? 'bg-[#FFD16B] text-[#111115] hover:bg-[#FFDC8C]'
+              : 'bg-[#E0472E] text-white hover:bg-[#EE563C]'
+          }`}
+        >
+          <span>Talk to Bob</span>
+          <ArrowRight className="w-4.5 h-4.5" />
+        </button>
+
+        <footer className="mt-16 max-w-xl text-xs text-[#8C8C92] leading-relaxed">
+          Bob is an AI and can make mistakes, but you'll forgive him. Please check important things. Bob Pro is Bob with glasses.
+        </footer>
+      </section>
+    </div>
+  );
+}

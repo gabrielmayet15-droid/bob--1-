@@ -1,0 +1,6 @@
+{
+  "name": "Bob",
+  "description": "A warm, quick, honest AI who gets straight to the point.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

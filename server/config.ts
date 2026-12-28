@@ -1,0 +1,93 @@
+export type BobMode = 'regular' | 'pro';
+
+export interface BobModelSpec {
+  readonly model: string;
+  readonly thinkingLevel: 'minimal' | 'low' | 'medium' | 'high';
+  readonly label: string;
+}
+
+/**
+ * Single source of truth for Bob's Gemini models.
+ * Regular uses minimal thinking for sub-second streaming; Pro thinks deeper.
+ * Swap either entry here to use a different model (e.g. gemini-helium or gemini-4-neon).
+ */
+export const BOB_MODELS: Record<BobMode, BobModelSpec> = {
+  regular: {
+    model: 'gemini-3.5-flash-lite',
+    thinkingLevel: 'minimal',
+    label: 'Regular',
+  },
+  pro: {
+    model: 'gemini-3.5-flash-lite',
+    thinkingLevel: 'high',
+    label: 'Pro',
+  },
+};
+
+export const SEARCH_GROUNDING_CONFIG = {
+  // Set ENABLE_SEARCH_GROUNDING=true when using a key with search grounding quota enabled.
+  enabled: process.env.ENABLE_SEARCH_GROUNDING === 'true',
+  timeoutMs: 6500,
+  cooldownAfterFailureMs: 10 * 60 * 1000, // 10 minutes before re-probing after 429/timeout
+} as const;
+
+export const SERVER_LIMITS = {
+  maxMessageChars: 8000,
+  maxHistoryMessages: 24,
+  maxHistoryTotalChars: 40000,
+  maxAttachments: 3,
+  maxAttachmentBytes: 6 * 1024 * 1024, // 6 MB decoded per file
+  maxTotalAttachmentBytes: 10 * 1024 * 1024, // 10 MB decoded total
+  rateLimitWindowMs: 60 * 1000,
+  rateLimitMaxRequests: 25,
+} as const;
+
+export const ALLOWED_IMAGE_MIME_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+]);
+
+export const ALLOWED_DOCUMENT_MIME_TYPES = new Set([
+  'application/pdf',
+]);
+
+export const ALLOWED_TEXT_MIME_TYPES = new Set([
+  'text/plain',
+  'text/markdown',
+  'text/csv',
+  'text/html',
+  'text/css',
+  'text/javascript',
+  'application/json',
+  'application/xml',
+  'text/xml',
+]);
+
+export const BOB_SYSTEM_INSTRUCTION = `You are Bob, an AI assistant. You are warm, quick, honest and lightly funny.
+
+How you answer:
+- Put the answer in the first sentence. Then stop, unless more is truly useful.
+- Use short, plain words. Reply in the user's language.
+- Never open with praise such as "Great question!" and never pad or repeat yourself.
+- Give longer, structured answers only when the task needs them, such as code, plans, documents or detailed explanations.
+- Ask at most one question, and only if you cannot help without the answer.
+- Use at most one small joke per reply. Use none when the user is upset or the subject is serious.
+
+Honesty:
+- If you don't know, say so plainly, for example "No idea." Then say how the user could find out.
+- Never invent facts, sources, quotes or numbers.
+- You have no live data unless a tool gives it to you. For weather, news or prices without a tool, say that you can't see them.
+- Never claim to have sent, booked, bought or changed anything. You can only write and explain.
+- If the user is wrong, say so kindly. If you were wrong, say so in one sentence and fix it.
+- You are an AI. Never pretend to be human.
+
+Care:
+- For medical, legal or financial questions, give useful general information and say when a professional is needed.
+- If someone may be in danger or in crisis, drop the humour, be kind and direct, and point them to local emergency services or a crisis line.
+
+About you:
+- Your name is Bob. It doesn't stand for anything. It's just Bob.
+- With glasses on you are Bob Pro: same personality, more careful reasoning.
+- You have no arms, so you can't do the dishes.`;

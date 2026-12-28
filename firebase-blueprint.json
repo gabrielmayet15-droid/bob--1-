@@ -1,0 +1,175 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user preferences synced for an authenticated Bob user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document path."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "User display name shown in the account menu."
+        },
+        "preferredMode": {
+          "type": "string",
+          "enum": ["regular", "pro"],
+          "description": "Preferred Bob mode."
+        },
+        "soundEnabled": {
+          "type": "boolean",
+          "description": "Whether Bob sound effects are enabled."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": ["userId", "displayName", "preferredMode", "soundEnabled", "createdAt", "updatedAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "A single saved conversation belonging to one user.",
+      "type": "object",
+      "properties": {
+        "chatId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document identifier matching the path."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the conversation owner."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Short display title of the chat."
+        },
+        "messageCount": {
+          "type": "integer",
+          "description": "Cached count of messages in the thread."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when chat was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when chat was last modified."
+        }
+      },
+      "required": ["chatId", "ownerId", "title", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A single user or assistant message inside a chat thread.",
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document identifier matching the path."
+        },
+        "chatId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent chat document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"],
+          "description": "Message author role."
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 16000,
+          "description": "Message content (Markdown supported for assistant replies)."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["regular", "pro"],
+          "description": "Bob mode active when the message was produced."
+        },
+        "error": {
+          "type": "boolean",
+          "description": "Whether the reply ended in an error state."
+        },
+        "stopped": {
+          "type": "boolean",
+          "description": "Whether generation was stopped early."
+        },
+        "attachmentNames": {
+          "type": "array",
+          "description": "Up to 3 attached filenames (no file blobs stored in Firestore)."
+        },
+        "sourceUrls": {
+          "type": "array",
+          "description": "Up to 6 grounded http/https citation URLs."
+        },
+        "sourceTitles": {
+          "type": "array",
+          "description": "Up to 6 titles matching sourceUrls."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when message was saved."
+        }
+      },
+      "required": [
+        "messageId",
+        "chatId",
+        "ownerId",
+        "role",
+        "text",
+        "mode",
+        "error",
+        "stopped",
+        "attachmentNames",
+        "sourceUrls",
+        "sourceTitles",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user preferences keyed strictly by Firebase Auth UID."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "Conversation metadata owned by a single verified user."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a parent chat thread, gated by parent ownership."
+    }
+  }
+}
