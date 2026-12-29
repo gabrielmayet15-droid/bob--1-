@@ -44,10 +44,12 @@ import {
 import {
   loadActiveChatId,
   loadMode,
+  loadProUnlocked,
   loadSessions,
   loadSoundEnabled,
   saveActiveChatId,
   saveMode,
+  saveProUnlocked,
   saveSessions,
   saveSoundEnabled,
 } from './utils/storage';
@@ -59,6 +61,7 @@ import { Composer } from './components/Composer';
 import { useFirebaseAuth } from './components/FirebaseProvider';
 import { MarkdownMessage } from './components/MarkdownMessage';
 import { ModeToggle } from './components/ModeToggle';
+import { ProUnlockModal } from './components/ProUnlockModal';
 import { WhyBobPage } from './components/WhyBobPage';
 
 const HEADLINE = "Hi! I'm Bob.";
@@ -76,6 +79,8 @@ export default function App() {
 
   const [view, setView] = useState<AppView>('chat');
   const [scrollToTrailers, setScrollToTrailers] = useState(false);
+  const [proUnlocked, setProUnlocked] = useState<boolean>(() => loadProUnlocked(null));
+  const [proModalOpen, setProModalOpen] = useState(false);
   const [mode, setMode] = useState<BobMode>(() => loadMode());
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => loadSoundEnabled());
   const [sessions, setSessions] = useState<ChatSession[]>(() => loadSessions());
@@ -148,8 +153,10 @@ export default function App() {
   // Sync data-mode attribute for CSS accent variables
   useEffect(() => {
     document.documentElement.setAttribute('data-mode', mode);
-    saveMode(mode);
-  }, [mode]);
+    if (authReady && !user) {
+      saveMode(mode);
+    }
+  }, [authReady, user, mode]);
 
   useEffect(() => {
     saveSoundEnabled(soundEnabled);
@@ -180,6 +187,9 @@ export default function App() {
       setLocalImportCount(0);
       setLoadingChatId(null);
       setSyncNotice(null);
+      const guestUnlocked = loadProUnlocked(null);
+      setProUnlocked(guestUnlocked);
+      setMode(guestUnlocked ? loadMode() : 'regular');
       const localList = loadSessions();
       setSessions(localList);
       const savedActive = loadActiveChatId();
@@ -191,15 +201,21 @@ export default function App() {
       setSyncBusy(true);
       setSyncNotice(null);
       try {
+        const localUnlocked = loadProUnlocked(user.uid);
         const prefs = await ensureUserProfile(
           user.uid,
           user.displayName || 'Bob friend',
-          modeRef.current,
+          'regular',
           soundEnabledRef.current,
         );
         if (cancelled) return;
         profileReadyRef.current = true;
-        setMode(prefs.preferredMode);
+        const unlocked = prefs.proUnlocked || localUnlocked;
+        if (unlocked) {
+          saveProUnlocked(user.uid, true);
+        }
+        setProUnlocked(unlocked);
+        setMode(unlocked ? prefs.preferredMode : 'regular');
         setSoundEnabled(prefs.soundEnabled);
 
         const cloudThreads = await loadUserChatThreads(user.uid);
@@ -305,6 +321,10 @@ export default function App() {
   const handleModeChange = useCallback(
     (nextMode: BobMode) => {
       if (nextMode === mode) return;
+      if (nextMode === 'pro' && !proUnlocked) {
+        setProModalOpen(true);
+        return;
+      }
       setMode(nextMode);
       resetSleepyTimer();
       if (nextMode === 'pro') {
@@ -320,13 +340,35 @@ export default function App() {
           activeUser.displayName || 'Bob friend',
           nextMode,
           soundEnabledRef.current,
+          proUnlocked,
         ).catch(() => {
           setSyncNotice('Could not save your mode preference.');
         });
       }
     },
-    [mode, resetSleepyTimer],
+    [mode, proUnlocked, resetSleepyTimer],
   );
+
+  const handleProUnlocked = useCallback(() => {
+    const activeUser = userRef.current;
+    saveProUnlocked(activeUser?.uid ?? null, true);
+    setProUnlocked(true);
+    setProModalOpen(false);
+    setMode('pro');
+    resetSleepyTimer();
+    setLiveAnnouncement('Bob Pro unlocked. Round gold glasses on.');
+    if (activeUser && profileReadyRef.current) {
+      void saveUserPreferences(
+        activeUser.uid,
+        activeUser.displayName || 'Bob friend',
+        'pro',
+        soundEnabledRef.current,
+        true,
+      ).catch(() => {
+        setSyncNotice('Could not save your Pro unlock.');
+      });
+    }
+  }, [resetSleepyTimer]);
 
   const handleToggleSound = () => {
     const next = !soundEnabled;
@@ -1448,6 +1490,13 @@ export default function App() {
         onSignIn={() => void signInWithGoogle()}
         onSignOut={() => void signOutUser()}
         onImportLocalChats={() => void handleImportLocalChats()}
+      />
+
+      <ProUnlockModal
+        open={proModalOpen}
+        accountLabel={user ? user.email || user.displayName || 'your account' : null}
+        onClose={() => setProModalOpen(false)}
+        onUnlocked={handleProUnlocked}
       />
     </div>
   );

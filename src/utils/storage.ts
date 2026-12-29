@@ -5,6 +5,31 @@ const SESSIONS_KEY = 'bob.chats.v1';
 const MODE_KEY = 'bob.mode.v1';
 const SOUND_KEY = 'bob.sound.v1';
 const ACTIVE_CHAT_KEY = 'bob.activeChat.v1';
+const PRO_UNLOCKED_PREFIX = 'bob.proUnlocked.v1.';
+
+function proUnlockedKey(uid?: string | null): string {
+  return `${PRO_UNLOCKED_PREFIX}${uid && uid.trim() ? uid.trim() : 'guest'}`;
+}
+
+export function loadProUnlocked(uid?: string | null): boolean {
+  try {
+    return window.localStorage.getItem(proUnlockedKey(uid)) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveProUnlocked(uid: string | null | undefined, unlocked: boolean): void {
+  try {
+    if (unlocked) {
+      window.localStorage.setItem(proUnlockedKey(uid), 'true');
+    } else {
+      window.localStorage.removeItem(proUnlockedKey(uid));
+    }
+  } catch {
+    // ignore
+  }
+}
 
 export function loadSessions(): ChatSession[] {
   try {
@@ -25,6 +50,7 @@ export function saveSessions(sessions: ChatSession[]): void {
 
 export function loadMode(): BobMode {
   try {
+    if (!loadProUnlocked(null)) return 'regular';
     return window.localStorage.getItem(MODE_KEY) === 'pro' ? 'pro' : 'regular';
   } catch {
     return 'regular';

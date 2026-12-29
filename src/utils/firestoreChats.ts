@@ -41,6 +41,7 @@ export interface StoredUserPreferences {
   displayName: string;
   preferredMode: BobMode;
   soundEnabled: boolean;
+  proUnlocked: boolean;
 }
 
 export async function ensureUserProfile(
@@ -63,6 +64,7 @@ export async function ensureUserProfile(
             : displayName.slice(0, MAX_DISPLAY_NAME),
         preferredMode: data.preferredMode === 'pro' ? 'pro' : 'regular',
         soundEnabled: data.soundEnabled === true,
+        proUnlocked: data.proUnlocked === true || data.preferredMode === 'pro',
       };
     }
     const cleanName = (displayName || 'Bob friend').trim().slice(0, MAX_DISPLAY_NAME) || 'Bob friend';
@@ -78,6 +80,7 @@ export async function ensureUserProfile(
       displayName: cleanName,
       preferredMode: fallbackMode,
       soundEnabled: fallbackSound,
+      proUnlocked: fallbackMode === 'pro',
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -89,17 +92,28 @@ export async function saveUserPreferences(
   displayName: string,
   preferredMode: BobMode,
   soundEnabled: boolean,
+  proUnlocked?: boolean,
 ): Promise<void> {
   const safeUid = safeDocId(uid);
   const path = `users/${safeUid}`;
+  const cleanName = (displayName || 'Bob friend').trim().slice(0, MAX_DISPLAY_NAME) || 'Bob friend';
+  const ref = doc(db, 'users', safeUid);
+  const basePayload = {
+    displayName: cleanName,
+    preferredMode,
+    soundEnabled,
+    updatedAt: serverTimestamp(),
+  };
   try {
-    const ref = doc(db, 'users', safeUid);
-    await updateDoc(ref, {
-      displayName: (displayName || 'Bob friend').trim().slice(0, MAX_DISPLAY_NAME) || 'Bob friend',
-      preferredMode,
-      soundEnabled,
-      updatedAt: serverTimestamp(),
-    });
+    if (typeof proUnlocked === 'boolean') {
+      try {
+        await updateDoc(ref, { ...basePayload, proUnlocked });
+        return;
+      } catch {
+        // Fallback if deployed Firestore rules do not yet include proUnlocked
+      }
+    }
+    await updateDoc(ref, basePayload);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }

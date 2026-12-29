@@ -30,7 +30,7 @@ service cloud.firestore {
 
     function isValidUserProfile(data, pathUserId) {
       return data.keys().hasAll(['userId', 'displayName', 'preferredMode', 'soundEnabled', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['userId', 'displayName', 'preferredMode', 'soundEnabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'displayName', 'preferredMode', 'soundEnabled', 'proUnlocked', 'createdAt', 'updatedAt'])
         && isValidId(data.userId)
         && data.userId == pathUserId
         && data.userId == request.auth.uid
@@ -39,6 +39,7 @@ service cloud.firestore {
         && data.preferredMode is string
         && (data.preferredMode == 'regular' || data.preferredMode == 'pro')
         && data.soundEnabled is bool
+        && (!('proUnlocked' in data) || data.proUnlocked is bool)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -124,7 +125,7 @@ service cloud.firestore {
         && incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredMode', 'soundEnabled', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredMode', 'soundEnabled', 'proUnlocked', 'updatedAt']);
       allow delete: if false;
     }
 
