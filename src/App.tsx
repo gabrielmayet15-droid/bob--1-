@@ -105,6 +105,18 @@ export default function App() {
   const [ingestBurst, setIngestBurst] = useState(0);
   const [hasSeenIntro, setHasSeenIntro] = useState(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
+  const [isSmUp, setIsSmUp] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return true;
+    return window.matchMedia('(min-width: 640px)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(min-width: 640px)');
+    const onChange = (e: MediaQueryListEvent) => setIsSmUp(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const moodTimeoutRef = useRef<number | null>(null);
@@ -1097,22 +1109,11 @@ export default function App() {
               <Bob
                 mood={bobMood}
                 mode={mode}
-                size={210}
+                size={isSmUp ? 248 : 210}
                 intro={!hasSeenIntro}
                 talkPulse={talkPulse}
                 ingestBurst={ingestBurst}
                 onLand={handleBobLand}
-                className="sm:hidden"
-              />
-              <Bob
-                mood={bobMood}
-                mode={mode}
-                size={248}
-                intro={!hasSeenIntro}
-                talkPulse={talkPulse}
-                ingestBurst={ingestBurst}
-                onLand={handleBobLand}
-                className="hidden sm:inline-flex"
               />
             </div>
 
