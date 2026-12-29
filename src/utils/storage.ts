@@ -5,30 +5,45 @@ const SESSIONS_KEY = 'bob.chats.v1';
 const MODE_KEY = 'bob.mode.v1';
 const SOUND_KEY = 'bob.sound.v1';
 const ACTIVE_CHAT_KEY = 'bob.activeChat.v1';
-const PRO_UNLOCKED_PREFIX = 'bob.proUnlocked.v1.';
+const PRO_UNLOCKED_PREFIX = 'bob.proUnlockedAt.v1.';
+export const PRO_UNLOCK_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 function proUnlockedKey(uid?: string | null): string {
   return `${PRO_UNLOCKED_PREFIX}${uid && uid.trim() ? uid.trim() : 'guest'}`;
 }
 
-export function loadProUnlocked(uid?: string | null): boolean {
-  try {
-    return window.localStorage.getItem(proUnlockedKey(uid)) === 'true';
-  } catch {
+export function isProUnlockValid(unlockedAt: number | null | undefined, now = Date.now()): boolean {
+  if (typeof unlockedAt !== 'number' || !Number.isFinite(unlockedAt) || unlockedAt <= 0) {
     return false;
+  }
+  return now - unlockedAt < PRO_UNLOCK_TTL_MS;
+}
+
+export function loadProUnlockedAt(uid?: string | null): number | null {
+  try {
+    const raw = window.localStorage.getItem(proUnlockedKey(uid));
+    if (!raw) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  } catch {
+    return null;
   }
 }
 
-export function saveProUnlocked(uid: string | null | undefined, unlocked: boolean): void {
+export function saveProUnlockedAt(uid: string | null | undefined, unlockedAt: number | null): void {
   try {
-    if (unlocked) {
-      window.localStorage.setItem(proUnlockedKey(uid), 'true');
+    if (typeof unlockedAt === 'number' && Number.isFinite(unlockedAt) && unlockedAt > 0) {
+      window.localStorage.setItem(proUnlockedKey(uid), String(unlockedAt));
     } else {
       window.localStorage.removeItem(proUnlockedKey(uid));
     }
   } catch {
     // ignore
   }
+}
+
+export function isProUnlocked(uid?: string | null): boolean {
+  return isProUnlockValid(loadProUnlockedAt(uid));
 }
 
 export function loadSessions(): ChatSession[] {
@@ -50,7 +65,7 @@ export function saveSessions(sessions: ChatSession[]): void {
 
 export function loadMode(): BobMode {
   try {
-    if (!loadProUnlocked(null)) return 'regular';
+    if (!isProUnlocked(null)) return 'regular';
     return window.localStorage.getItem(MODE_KEY) === 'pro' ? 'pro' : 'regular';
   } catch {
     return 'regular';

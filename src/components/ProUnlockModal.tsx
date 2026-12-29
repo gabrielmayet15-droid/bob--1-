@@ -76,7 +76,7 @@ export function ProUnlockModal({
                 Unlock Bob Pro
               </h2>
               <p className="text-xs text-[#8C8C92] mt-0.5">
-                {accountLabel ? `One-time unlock for ${accountLabel}` : 'Enter access code to continue'}
+                {accountLabel ? `Monthly unlock for ${accountLabel}` : 'Enter access code (valid for 1 month)'}
               </p>
             </div>
           </div>

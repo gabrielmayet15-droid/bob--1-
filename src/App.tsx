@@ -42,14 +42,15 @@ import {
   saveUserPreferences,
 } from './utils/firestoreChats';
 import {
+  isProUnlockValid,
   loadActiveChatId,
   loadMode,
-  loadProUnlocked,
+  loadProUnlockedAt,
   loadSessions,
   loadSoundEnabled,
   saveActiveChatId,
   saveMode,
-  saveProUnlocked,
+  saveProUnlockedAt,
   saveSessions,
   saveSoundEnabled,
 } from './utils/storage';
@@ -79,7 +80,7 @@ export default function App() {
 
   const [view, setView] = useState<AppView>('chat');
   const [scrollToTrailers, setScrollToTrailers] = useState(false);
-  const [proUnlocked, setProUnlocked] = useState<boolean>(() => loadProUnlocked(null));
+  const [proUnlockedAt, setProUnlockedAt] = useState<number | null>(() => loadProUnlockedAt(null));
   const [proModalOpen, setProModalOpen] = useState(false);
   const [mode, setMode] = useState<BobMode>(() => loadMode());
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => loadSoundEnabled());
@@ -187,8 +188,9 @@ export default function App() {
       setLocalImportCount(0);
       setLoadingChatId(null);
       setSyncNotice(null);
-      const guestUnlocked = loadProUnlocked(null);
-      setProUnlocked(guestUnlocked);
+      const guestUnlockedAt = loadProUnlockedAt(null);
+      const guestUnlocked = isProUnlockValid(guestUnlockedAt);
+      setProUnlockedAt(guestUnlocked ? guestUnlockedAt : null);
       setMode(guestUnlocked ? loadMode() : 'regular');
       const localList = loadSessions();
       setSessions(localList);
@@ -201,7 +203,7 @@ export default function App() {
       setSyncBusy(true);
       setSyncNotice(null);
       try {
-        const localUnlocked = loadProUnlocked(user.uid);
+        const localUnlockedAt = loadProUnlockedAt(user.uid);
         const prefs = await ensureUserProfile(
           user.uid,
           user.displayName || 'Bob friend',
@@ -210,11 +212,14 @@ export default function App() {
         );
         if (cancelled) return;
         profileReadyRef.current = true;
-        const unlocked = prefs.proUnlocked || localUnlocked;
-        if (unlocked) {
-          saveProUnlocked(user.uid, true);
+        const latestUnlockedAt = Math.max(prefs.proUnlockedAt ?? 0, localUnlockedAt ?? 0) || null;
+        const unlocked = isProUnlockValid(latestUnlockedAt);
+        if (unlocked && latestUnlockedAt) {
+          saveProUnlockedAt(user.uid, latestUnlockedAt);
+        } else {
+          saveProUnlockedAt(user.uid, null);
         }
-        setProUnlocked(unlocked);
+        setProUnlockedAt(unlocked ? latestUnlockedAt : null);
         setMode(unlocked ? prefs.preferredMode : 'regular');
         setSoundEnabled(prefs.soundEnabled);
 
@@ -321,7 +326,9 @@ export default function App() {
   const handleModeChange = useCallback(
     (nextMode: BobMode) => {
       if (nextMode === mode) return;
-      if (nextMode === 'pro' && !proUnlocked) {
+      const unlocked = isProUnlockValid(proUnlockedAt);
+      if (nextMode === 'pro' && !unlocked) {
+        setProUnlockedAt(null);
         setProModalOpen(true);
         return;
       }
@@ -340,30 +347,31 @@ export default function App() {
           activeUser.displayName || 'Bob friend',
           nextMode,
           soundEnabledRef.current,
-          proUnlocked,
+          unlocked ? proUnlockedAt : null,
         ).catch(() => {
           setSyncNotice('Could not save your mode preference.');
         });
       }
     },
-    [mode, proUnlocked, resetSleepyTimer],
+    [mode, proUnlockedAt, resetSleepyTimer],
   );
 
   const handleProUnlocked = useCallback(() => {
     const activeUser = userRef.current;
-    saveProUnlocked(activeUser?.uid ?? null, true);
-    setProUnlocked(true);
+    const now = Date.now();
+    saveProUnlockedAt(activeUser?.uid ?? null, now);
+    setProUnlockedAt(now);
     setProModalOpen(false);
     setMode('pro');
     resetSleepyTimer();
-    setLiveAnnouncement('Bob Pro unlocked. Round gold glasses on.');
+    setLiveAnnouncement('Bob Pro unlocked for 30 days. Round gold glasses on.');
     if (activeUser && profileReadyRef.current) {
       void saveUserPreferences(
         activeUser.uid,
         activeUser.displayName || 'Bob friend',
         'pro',
         soundEnabledRef.current,
-        true,
+        now,
       ).catch(() => {
         setSyncNotice('Could not save your Pro unlock.');
       });

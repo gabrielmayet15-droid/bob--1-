@@ -41,7 +41,7 @@ export interface StoredUserPreferences {
   displayName: string;
   preferredMode: BobMode;
   soundEnabled: boolean;
-  proUnlocked: boolean;
+  proUnlockedAt: number | null;
 }
 
 export async function ensureUserProfile(
@@ -64,7 +64,12 @@ export async function ensureUserProfile(
             : displayName.slice(0, MAX_DISPLAY_NAME),
         preferredMode: data.preferredMode === 'pro' ? 'pro' : 'regular',
         soundEnabled: data.soundEnabled === true,
-        proUnlocked: data.proUnlocked === true || data.preferredMode === 'pro',
+        proUnlockedAt:
+          data.proUnlockedAt instanceof Timestamp
+            ? data.proUnlockedAt.toMillis()
+            : typeof data.proUnlockedAt === 'number' && Number.isFinite(data.proUnlockedAt)
+              ? data.proUnlockedAt
+              : null,
       };
     }
     const cleanName = (displayName || 'Bob friend').trim().slice(0, MAX_DISPLAY_NAME) || 'Bob friend';
@@ -80,7 +85,7 @@ export async function ensureUserProfile(
       displayName: cleanName,
       preferredMode: fallbackMode,
       soundEnabled: fallbackSound,
-      proUnlocked: fallbackMode === 'pro',
+      proUnlockedAt: null,
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -92,7 +97,7 @@ export async function saveUserPreferences(
   displayName: string,
   preferredMode: BobMode,
   soundEnabled: boolean,
-  proUnlocked?: boolean,
+  proUnlockedAt?: number | null,
 ): Promise<void> {
   const safeUid = safeDocId(uid);
   const path = `users/${safeUid}`;
@@ -105,12 +110,12 @@ export async function saveUserPreferences(
     updatedAt: serverTimestamp(),
   };
   try {
-    if (typeof proUnlocked === 'boolean') {
+    if (typeof proUnlockedAt === 'number' && Number.isFinite(proUnlockedAt)) {
       try {
-        await updateDoc(ref, { ...basePayload, proUnlocked });
+        await updateDoc(ref, { ...basePayload, proUnlockedAt });
         return;
       } catch {
-        // Fallback if deployed Firestore rules do not yet include proUnlocked
+        // Fallback if deployed Firestore rules do not yet include proUnlockedAt
       }
     }
     await updateDoc(ref, basePayload);
