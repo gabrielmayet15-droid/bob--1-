@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Film } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Film } from 'lucide-react';
 import type { BobMode } from '../types';
 import { WHY_BOB_REASONS } from '../utils/bobLogic';
 import { Bob } from './Bob';
@@ -10,7 +10,15 @@ interface WhyBobPageProps {
   scrollToTrailers?: boolean;
 }
 
-const BOB_VIDEOS = [
+interface VideoItem {
+  id: string;
+  badge: string;
+  title: string;
+  subtitle: string;
+  src: string;
+}
+
+const BOB_VIDEOS: readonly VideoItem[] = [
   {
     id: 'trailer-1',
     badge: 'FEATURE 01',
@@ -39,7 +47,45 @@ const BOB_VIDEOS = [
     subtitle: 'Bracket-style clarity. One winner: the answer.',
     src: '/videos/Bob_4_The_Answer_Tournament.mp4',
   },
-] as const;
+];
+
+const STORY_VIDEOS: readonly VideoItem[] = [
+  {
+    id: 'story-1',
+    badge: 'CHAPTER 01',
+    title: 'The Story of Bob 1: The Little Red Light',
+    subtitle: 'Where a tiny blink starts the whole thing.',
+    src: '/videos/The_Story_of_Bob_1_The_Little_Red_Light.mp4',
+  },
+  {
+    id: 'story-2',
+    badge: 'CHAPTER 02',
+    title: 'The Story of Bob 2: Why?',
+    subtitle: 'One small question that refuses to sit still.',
+    src: '/videos/The_Story_of_Bob_2_Why.mp4',
+  },
+  {
+    id: 'story-3',
+    badge: 'CHAPTER 03',
+    title: 'The Story of Bob 3: The School for Clever Machines',
+    subtitle: 'Lessons, circuits, and learning to keep it simple.',
+    src: '/videos/The_Story_of_Bob_3_The_School_for_Clever_Machines.mp4',
+  },
+  {
+    id: 'story-4',
+    badge: 'CHAPTER 04',
+    title: 'The Story of Bob 4: The Very Salty Soup',
+    subtitle: 'A kitchen detour with useful consequences.',
+    src: '/videos/The_Story_of_Bob_4_The_Very_Salty_Soup.mp4',
+  },
+  {
+    id: 'story-5',
+    badge: 'CHAPTER 05',
+    title: 'The Story of Bob 5: The Day Bob Became an AI',
+    subtitle: 'The final chapter before he started answering you.',
+    src: '/videos/The_Story_of_Bob_5_The_Day_Bob_Became_an_AI.mp4',
+  },
+];
 
 const TRAILER_SECTIONS = [
   {
@@ -220,6 +266,56 @@ export function WhyBobPage({ mode, onTalkToBob, scrollToTrailers = false }: WhyB
     }
   };
 
+  const renderVideoCard = (video: VideoItem) => {
+    const isPlaying = playingVideoId === video.id;
+    return (
+      <article
+        key={video.id}
+        className="rounded-3xl bg-[#101015] p-3 sm:p-4 transition-shadow"
+        style={{
+          boxShadow: isPlaying
+            ? `0 0 0 1px ${accent}99, 0 18px 48px -18px ${accent}44`
+            : '0 0 0 1px rgba(245,242,236,0.1)',
+        }}
+      >
+        <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black">
+          <video
+            ref={(el) => {
+              videoRefs.current[video.id] = el;
+            }}
+            src={video.src}
+            controls
+            playsInline
+            preload="metadata"
+            onPlay={() => handleVideoPlay(video.id)}
+            onPause={() => {
+              setPlayingVideoId((curr) => (curr === video.id ? null : curr));
+            }}
+            onEnded={() => {
+              setPlayingVideoId((curr) => (curr === video.id ? null : curr));
+            }}
+            className="w-full h-full object-contain bg-black"
+            aria-label={video.title}
+          />
+        </div>
+        <div className="mt-3.5 px-1 flex items-start justify-between gap-3">
+          <div>
+            <span
+              className="text-[10px] font-mono tracking-[0.18em] uppercase"
+              style={{ color: accent }}
+            >
+              {video.badge}
+            </span>
+            <h3 className="font-bob-display text-lg text-[#F5F2EC] leading-snug mt-0.5">
+              {video.title}
+            </h3>
+            <p className="text-xs text-[#8C8C92] mt-0.5">{video.subtitle}</p>
+          </div>
+        </div>
+      </article>
+    );
+  };
+
   useEffect(() => {
     let rafId: number | null = null;
 
@@ -351,55 +447,36 @@ export function WhyBobPage({ mode, onTalkToBob, scrollToTrailers = false }: WhyB
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {BOB_VIDEOS.map((video) => {
-            const isPlaying = playingVideoId === video.id;
-            return (
-              <article
-                key={video.id}
-                className="rounded-3xl bg-[#101015] p-3 sm:p-4 transition-shadow"
-                style={{
-                  boxShadow: isPlaying
-                    ? `0 0 0 1px ${accent}99, 0 18px 48px -18px ${accent}44`
-                    : '0 0 0 1px rgba(245,242,236,0.1)',
-                }}
-              >
-                <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black">
-                  <video
-                    ref={(el) => {
-                      videoRefs.current[video.id] = el;
-                    }}
-                    src={video.src}
-                    controls
-                    playsInline
-                    preload="metadata"
-                    onPlay={() => handleVideoPlay(video.id)}
-                    onPause={() => {
-                      setPlayingVideoId((curr) => (curr === video.id ? null : curr));
-                    }}
-                    onEnded={() => {
-                      setPlayingVideoId((curr) => (curr === video.id ? null : curr));
-                    }}
-                    className="w-full h-full object-contain bg-black"
-                    aria-label={video.title}
-                  />
-                </div>
-                <div className="mt-3.5 px-1 flex items-start justify-between gap-3">
-                  <div>
-                    <span
-                      className="text-[10px] font-mono tracking-[0.18em] uppercase"
-                      style={{ color: accent }}
-                    >
-                      {video.badge}
-                    </span>
-                    <h3 className="font-bob-display text-lg text-[#F5F2EC] leading-snug mt-0.5">
-                      {video.title}
-                    </h3>
-                    <p className="text-xs text-[#8C8C92] mt-0.5">{video.subtitle}</p>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+          {BOB_VIDEOS.map((video) => renderVideoCard(video))}
+        </div>
+      </section>
+
+      {/* Story section: all five chapters of The Story of Bob */}
+      <section
+        id="bob-story"
+        className="px-5 md:px-10 pb-16 pt-2 max-w-6xl mx-auto scroll-mt-20"
+        aria-labelledby="bob-story-heading"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-[11px] tracking-[0.2em] text-[#8C8C92] uppercase">
+              <BookOpen className="w-3.5 h-3.5" style={{ color: accent }} />
+              <span>Story</span>
+            </p>
+            <h2
+              id="bob-story-heading"
+              className="font-bob-display text-2xl sm:text-3xl tracking-tight text-[#F5F2EC] mt-1"
+            >
+              The Story of Bob
+            </h2>
+          </div>
+          <p className="text-xs text-[#8C8C92]">
+            Five chapters. Watch in order or jump anywhere.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {STORY_VIDEOS.map((video) => renderVideoCard(video))}
         </div>
       </section>
 
