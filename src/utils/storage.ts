@@ -1,10 +1,12 @@
-import type { BobMode, ChatSession } from '../types';
+import type { BobMode, ChatSession, SiteLanguage } from '../types';
 import { safeParseSessions, stripHeavyAttachmentsForStorage } from './bobLogic';
 
 const SESSIONS_KEY = 'bob.chats.v1';
 const MODE_KEY = 'bob.mode.v1';
 const SOUND_KEY = 'bob.sound.v1';
 const ACTIVE_CHAT_KEY = 'bob.activeChat.v1';
+const LANGUAGE_KEY = 'bob.language.v1';
+const SUPPORTED_LANGUAGES = new Set<SiteLanguage>(['en', 'fr', 'it', 'es', 'zh', 'ja']);
 const PRO_UNLOCKED_PREFIX = 'bob.proUnlockedAt.v1.';
 export const PRO_UNLOCK_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -111,6 +113,26 @@ export function saveActiveChatId(id: string | null): void {
     } else {
       window.localStorage.removeItem(ACTIVE_CHAT_KEY);
     }
+  } catch {
+    // ignore
+  }
+}
+
+export function loadLanguage(): SiteLanguage {
+  try {
+    const raw = window.localStorage.getItem(LANGUAGE_KEY) as SiteLanguage | null;
+    if (raw && SUPPORTED_LANGUAGES.has(raw)) {
+      return raw;
+    }
+    return 'en';
+  } catch {
+    return 'en';
+  }
+}
+
+export function saveLanguage(lang: SiteLanguage): void {
+  try {
+    window.localStorage.setItem(LANGUAGE_KEY, lang);
   } catch {
     // ignore
   }

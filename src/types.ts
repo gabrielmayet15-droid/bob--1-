@@ -11,6 +11,8 @@ export type BobMood =
 
 export type AppView = 'chat' | 'why';
 
+export type SiteLanguage = 'en' | 'fr' | 'it' | 'es' | 'zh' | 'ja';
+
 export interface GroundingSource {
   title: string;
   url: string;

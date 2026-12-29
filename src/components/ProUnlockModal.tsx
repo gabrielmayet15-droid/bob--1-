@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { KeyRound, X } from 'lucide-react';
+import type { SiteLanguage } from '../types';
+import { getTranslations } from '../utils/i18n';
 
 const PRO_UNLOCK_CODE = 'HACKDUOLINGODNS';
 
 interface ProUnlockModalProps {
   open: boolean;
+  language?: SiteLanguage;
   accountLabel: string | null;
   onClose: () => void;
   onUnlocked: () => void;
@@ -12,6 +15,7 @@ interface ProUnlockModalProps {
 
 export function ProUnlockModal({
   open,
+  language = 'en',
   accountLabel,
   onClose,
   onUnlocked,
@@ -19,6 +23,7 @@ export function ProUnlockModal({
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const t = getTranslations(language).proModal;
 
   useEffect(() => {
     if (!open) {
@@ -49,7 +54,7 @@ export function ProUnlockModal({
       onUnlocked();
       return;
     }
-    setError('Invalid code. Please check and try again.');
+    setError(t.invalidCode);
     inputRef.current?.focus();
   };
 
@@ -73,10 +78,10 @@ export function ProUnlockModal({
             </span>
             <div>
               <h2 id="pro-unlock-title" className="font-bob-display text-lg leading-tight text-[#FFD16B]">
-                Unlock Bob Pro
+                {t.title}
               </h2>
               <p className="text-xs text-[#8C8C92] mt-0.5">
-                {accountLabel ? `Monthly unlock for ${accountLabel}` : 'Enter access code (valid for 1 month)'}
+                {accountLabel ? t.monthlyUnlockFor(accountLabel) : t.enterAccessCodeHint}
               </p>
             </div>
           </div>
@@ -84,7 +89,7 @@ export function ProUnlockModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close unlock dialog"
+            aria-label={t.closeAria}
             className="p-1.5 rounded-full text-[#8C8C92] hover:text-[#F5F2EC] hover:bg-white/10 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -94,7 +99,7 @@ export function ProUnlockModal({
         <form onSubmit={handleSubmit} className="mt-5 space-y-3">
           <div>
             <label htmlFor="pro-unlock-input" className="sr-only">
-              Bob Pro access code
+              {t.inputLabel}
             </label>
             <input
               ref={inputRef}
@@ -105,7 +110,7 @@ export function ProUnlockModal({
                 setCode(e.target.value);
                 if (error) setError(null);
               }}
-              placeholder="Enter unlock code"
+              placeholder={t.placeholder}
               autoCapitalize="characters"
               autoCorrect="off"
               autoComplete="off"
@@ -130,13 +135,13 @@ export function ProUnlockModal({
               onClick={onClose}
               className="px-4 py-2 rounded-full text-xs font-medium text-[#8C8C92] hover:text-[#F5F2EC] hover:bg-white/8 transition-colors cursor-pointer"
             >
-              Cancel
+              {t.cancel}
             </button>
             <button
               type="submit"
               className="px-5 py-2 rounded-full text-xs font-semibold bg-[#FFD16B] text-[#111115] hover:bg-[#ffda87] transition-colors cursor-pointer"
             >
-              Unlock Pro
+              {t.unlock}
             </button>
           </div>
         </form>

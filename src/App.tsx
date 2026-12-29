@@ -21,6 +21,7 @@ import type {
   ChatMessage,
   ChatSession,
   GroundingSource,
+  SiteLanguage,
 } from './types';
 import {
   createChatSession,
@@ -28,8 +29,8 @@ import {
   deriveChatTitle,
   formatFileSize,
   SLEEPY_IDLE_MS,
-  SUGGESTION_CHIPS,
 } from './utils/bobLogic';
+import { getTranslations } from './utils/i18n';
 import {
   ensureUserProfile,
   deleteChatFromFirestore,
@@ -44,11 +45,13 @@ import {
 import {
   isProUnlockValid,
   loadActiveChatId,
+  loadLanguage,
   loadMode,
   loadProUnlockedAt,
   loadSessions,
   loadSoundEnabled,
   saveActiveChatId,
+  saveLanguage,
   saveMode,
   saveProUnlockedAt,
   saveSessions,
@@ -60,12 +63,11 @@ import { Bob } from './components/Bob';
 import { ChatDrawer } from './components/ChatDrawer';
 import { Composer } from './components/Composer';
 import { useFirebaseAuth } from './components/FirebaseProvider';
+import { LanguageSelector } from './components/LanguageSelector';
 import { MarkdownMessage } from './components/MarkdownMessage';
 import { ModeToggle } from './components/ModeToggle';
 import { ProUnlockModal } from './components/ProUnlockModal';
 import { WhyBobPage } from './components/WhyBobPage';
-
-const HEADLINE = "Hi! I'm Bob.";
 
 export default function App() {
   const {
@@ -83,7 +85,18 @@ export default function App() {
   const [proUnlockedAt, setProUnlockedAt] = useState<number | null>(() => loadProUnlockedAt(null));
   const [proModalOpen, setProModalOpen] = useState(false);
   const [mode, setMode] = useState<BobMode>(() => loadMode());
+  const [language, setLanguage] = useState<SiteLanguage>(() => loadLanguage());
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => loadSoundEnabled());
+  const t = useMemo(() => getTranslations(language), [language]);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
+  const handleLanguageChange = useCallback((nextLang: SiteLanguage) => {
+    setLanguage(nextLang);
+    saveLanguage(nextLang);
+  }, []);
   const [sessions, setSessions] = useState<ChatSession[]>(() => loadSessions());
   const [activeChatId, setActiveChatId] = useState<string | null>(() => {
     const saved = loadActiveChatId();
@@ -335,7 +348,7 @@ export default function App() {
       setMode(nextMode);
       resetSleepyTimer();
       if (nextMode === 'pro') {
-        setLiveAnnouncement('Bob Pro enabled. Round gold glasses on.');
+        setLiveAnnouncement(t.chat.proEnabledAnnouncement);
       } else {
         setLiveAnnouncement('Regular Bob enabled.');
         playBobPop(soundEnabledRef.current);
@@ -364,7 +377,7 @@ export default function App() {
     setProModalOpen(false);
     setMode('pro');
     resetSleepyTimer();
-    setLiveAnnouncement('Bob Pro unlocked for 30 days. Round gold glasses on.');
+    setLiveAnnouncement(t.chat.proUnlockedAnnouncement);
     if (activeUser && profileReadyRef.current) {
       void saveUserPreferences(
         activeUser.uid,
@@ -1013,6 +1026,8 @@ export default function App() {
         <AmbientBackdrop mode={mode} bobCentered={false} />
         <WhyBobPage
           mode={mode}
+          language={language}
+          onLanguageChange={handleLanguageChange}
           scrollToTrailers={scrollToTrailers}
           onTalkToBob={() => {
             setScrollToTrailers(false);
@@ -1043,7 +1058,7 @@ export default function App() {
           onClick={handleNewChat}
           className="font-bob-display text-lg tracking-tight whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           style={{ color: isPro ? '#FFD16B' : '#F5F2EC' }}
-          aria-label="Bob home"
+          aria-label={t.header.bobHomeAria}
         >
           Bob
         </button>
@@ -1057,25 +1072,32 @@ export default function App() {
             }}
             className="px-2.5 sm:px-3 py-2 text-xs sm:text-sm text-[#8C8C92] hover:text-[#F5F2EC] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Why Bob?
+            {t.header.whyBob}
           </button>
 
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            aria-label="Open chat history"
+            aria-label={t.header.openHistoryAria}
             className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-full text-xs sm:text-sm text-[#8C8C92] hover:text-[#F5F2EC] hover:bg-white/8 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <History className="w-4 h-4" />
-            <span className="hidden sm:inline">History</span>
+            <span className="hidden sm:inline">{t.header.history}</span>
           </button>
+
+          <LanguageSelector
+            language={language}
+            mode={mode}
+            ariaLabel={t.languageMenuLabel}
+            onChange={handleLanguageChange}
+          />
 
           <button
             type="button"
             onClick={handleToggleSound}
-            aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
+            aria-label={soundEnabled ? t.header.muteSoundAria : t.header.enableSoundAria}
             aria-pressed={soundEnabled}
-            title={soundEnabled ? 'Sound on' : 'Sound off'}
+            title={soundEnabled ? t.header.soundOnTitle : t.header.soundOffTitle}
             className="p-2 rounded-full text-[#8C8C92] hover:text-[#F5F2EC] hover:bg-white/8 transition-colors shrink-0 cursor-pointer"
           >
             {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
@@ -1084,19 +1106,19 @@ export default function App() {
           <button
             type="button"
             onClick={handleNewChat}
-            aria-label="New chat"
-            title="New chat"
+            aria-label={t.header.newChatAria}
+            title={t.header.newChatAria}
             className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-full text-xs sm:text-sm text-[#F5F2EC] hover:bg-white/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <SquarePen className="w-4 h-4" />
-            <span className="hidden sm:inline">New</span>
+            <span className="hidden sm:inline">{t.header.newChat}</span>
           </button>
 
           {user ? (
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              aria-label="Open account and synced chats"
+              aria-label={t.header.openAccountAria}
               title={user.displayName || 'Account'}
               className="ml-0.5 w-8 h-8 rounded-full bg-[#1C1C24] hover:bg-[#282834] text-xs font-semibold text-[#F5F2EC] flex items-center justify-center overflow-hidden shrink-0 transition-colors cursor-pointer"
               style={{ boxShadow: isPro ? '0 0 0 1px rgba(255,209,107,0.55)' : '0 0 0 1px rgba(245,242,236,0.16)' }}
@@ -1117,12 +1139,12 @@ export default function App() {
               type="button"
               disabled={authBusy || !authReady}
               onClick={() => void signInWithGoogle()}
-              aria-label="Sign in with Google"
+              aria-label={t.header.signInAria}
               className="ml-0.5 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium text-[#F5F2EC] bg-[#16161C] hover:bg-[#23232D] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
               style={{ boxShadow: '0 0 0 1px rgba(245,242,236,0.12)' }}
             >
               <LogIn className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{authBusy ? 'Signing in…' : 'Sign in'}</span>
+              <span className="hidden sm:inline">{authBusy ? t.header.signingIn : t.header.signIn}</span>
             </button>
           )}
         </nav>
@@ -1138,7 +1160,7 @@ export default function App() {
           <span>{authError ?? syncNotice}</span>
           <button
             type="button"
-            aria-label="Dismiss notice"
+            aria-label={t.header.dismissNoticeAria}
             onClick={() => {
               clearAuthError();
               setSyncNotice(null);
@@ -1169,12 +1191,12 @@ export default function App() {
 
             {/* Letter-by-letter springing headline */}
             <h1
-              aria-label={HEADLINE}
+              aria-label={t.landing.headline}
               className="font-bob-display text-[clamp(2.25rem,6vw,3.6rem)] leading-[1.06] tracking-[-0.02em] text-[#F5F2EC] mb-2.5"
             >
-              {HEADLINE.split('').map((char, idx) => (
+              {t.landing.headline.split('').map((char, idx) => (
                 <span
-                  key={`${char}-${idx}`}
+                  key={`${language}-${char}-${idx}`}
                   aria-hidden="true"
                   className="inline-block animate-letter-spring"
                   style={{
@@ -1188,7 +1210,7 @@ export default function App() {
             </h1>
 
             <p className="text-[16px] sm:text-[18px] text-[#8C8C92] mb-8">
-              How can I help you?
+              {t.landing.subtitle}
             </p>
 
             {/* Primary rounded composer */}
@@ -1196,6 +1218,7 @@ export default function App() {
               <Composer
                 key={`landing-${composerFocusTick}`}
                 mode={mode}
+                language={language}
                 value={inputValue}
                 attachments={attachments}
                 isStreaming={isStreaming}
@@ -1220,7 +1243,7 @@ export default function App() {
 
             {/* Four suggestion chips */}
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-              {SUGGESTION_CHIPS.map((chip) => (
+              {t.landing.suggestionChips.map((chip) => (
                 <button
                   key={chip}
                   type="button"
@@ -1235,7 +1258,7 @@ export default function App() {
 
             {/* REGULAR / PRO mode toggle */}
             <div className="mt-9">
-              <ModeToggle mode={mode} onChange={handleModeChange} showCaption />
+              <ModeToggle mode={mode} language={language} onChange={handleModeChange} showCaption />
             </div>
 
             <button
@@ -1248,7 +1271,7 @@ export default function App() {
               style={{ boxShadow: '0 0 0 1px rgba(245,242,236,0.08)' }}
             >
               <Film className="w-3.5 h-3.5" style={{ color: isPro ? '#FFD16B' : '#E0472E' }} />
-              <span>Watch the trailers</span>
+              <span>{t.landing.watchTrailers}</span>
             </button>
           </div>
         </main>
@@ -1269,7 +1292,7 @@ export default function App() {
                 />
                 <div className="text-left">
                   <p className="font-bob-display text-sm leading-tight text-[#F5F2EC]">
-                    {isPro ? 'Bob Pro' : 'Bob'}
+                    {isPro ? t.chat.bobProName : t.chat.bobName}
                   </p>
                   <p className="text-xs text-[#8C8C92] mt-0.5 truncate max-w-[180px] sm:max-w-[260px]">
                     {activeSession?.title}
@@ -1277,7 +1300,7 @@ export default function App() {
                 </div>
               </div>
 
-              <ModeToggle mode={mode} onChange={handleModeChange} showCaption={false} compact />
+              <ModeToggle mode={mode} language={language} onChange={handleModeChange} showCaption={false} compact />
             </div>
           </div>
 
@@ -1286,7 +1309,7 @@ export default function App() {
             <div className="max-w-[760px] mx-auto space-y-5">
               {isLoadingActiveChat && messages.length === 0 ? (
                 <div className="py-16 text-center text-sm text-[#8C8C92]">
-                  Loading chat…
+                  {t.chat.loadingChat}
                 </div>
               ) : null}
               {messages.map((msg) => {
@@ -1351,7 +1374,7 @@ export default function App() {
                         </p>
                       ) : showThinkingDots ? (
                         <div className="flex items-center gap-1.5 py-1.5 px-1 text-sm opacity-90">
-                          <span>{msg.searching ? 'Checking the web' : 'Thinking'}</span>
+                          <span>{msg.searching ? t.chat.checkingWeb : t.chat.thinking}</span>
                           <span className="inline-flex gap-1 ml-0.5" aria-hidden="true">
                             <span className="w-1.5 h-1.5 rounded-full bg-current opacity-80 animate-pulse" />
                             <span
@@ -1372,7 +1395,7 @@ export default function App() {
                     {/* Grounding sources rendered as small clean links */}
                     {!isUser && msg.sources && msg.sources.length > 0 && (
                       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs text-[#8C8C92]">
-                        <span>Sources:</span>
+                        <span>{t.chat.sources}</span>
                         {msg.sources.map((src) => (
                           <a
                             key={src.url}
@@ -1395,18 +1418,18 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => void handleCopyMessage(msg)}
-                            aria-label="Copy reply"
+                            aria-label={t.chat.copyAria}
                             className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs text-[#8C8C92] hover:text-[#F5F2EC] hover:bg-white/8 transition-colors cursor-pointer"
                           >
                             {copiedMessageId === msg.id ? (
                               <>
                                 <Check className="w-3.5 h-3.5" />
-                                <span>Copied</span>
+                                <span>{t.chat.copied}</span>
                               </>
                             ) : (
                               <>
                                 <Copy className="w-3.5 h-3.5" />
-                                <span>Copy</span>
+                                <span>{t.chat.copy}</span>
                               </>
                             )}
                           </button>
@@ -1416,7 +1439,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => void handleRegenerate()}
-                            aria-label={msg.error ? 'Retry reply' : 'Regenerate reply'}
+                            aria-label={msg.error ? t.chat.retryAria : t.chat.regenerateAria}
                             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs transition-colors cursor-pointer ${
                               msg.error
                                 ? isPro
@@ -1426,7 +1449,7 @@ export default function App() {
                             }`}
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
-                            <span>{msg.error ? 'Retry' : 'Regenerate'}</span>
+                            <span>{msg.error ? t.chat.retry : t.chat.regenerate}</span>
                           </button>
                         )}
                       </div>
@@ -1444,6 +1467,7 @@ export default function App() {
               <Composer
                 key={`chat-${composerFocusTick}`}
                 mode={mode}
+                language={language}
                 value={inputValue}
                 attachments={attachments}
                 isStreaming={isStreaming}
@@ -1464,7 +1488,7 @@ export default function App() {
                 </p>
               )}
               <p className="mt-2.5 text-[11px] text-center text-[#8C8C92]/90 leading-snug">
-                Bob is an AI and can make mistakes, but you'll forgive him. Please check important things. Bob Pro is Bob with glasses.
+                {t.chat.disclaimer}
               </p>
             </div>
           </div>
@@ -1475,7 +1499,7 @@ export default function App() {
       {isLanding && (
         <footer className="relative z-10 px-6 pb-6 pt-2 text-center">
           <p className="text-[11px] text-[#8C8C92]/90 max-w-xl mx-auto leading-relaxed">
-            Bob is an AI and can make mistakes, but you'll forgive him. Please check important things. Bob Pro is Bob with glasses.
+            {t.chat.disclaimer}
           </p>
         </footer>
       )}
@@ -1484,6 +1508,7 @@ export default function App() {
       <ChatDrawer
         open={drawerOpen}
         mode={mode}
+        language={language}
         sessions={sessions}
         activeChatId={activeChatId}
         user={user}
@@ -1502,6 +1527,7 @@ export default function App() {
 
       <ProUnlockModal
         open={proModalOpen}
+        language={language}
         accountLabel={user ? user.email || user.displayName || 'your account' : null}
         onClose={() => setProModalOpen(false)}
         onUnlocked={handleProUnlocked}

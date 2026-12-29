@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react';
 import { ArrowUp, FileText, Paperclip, Square, X } from 'lucide-react';
-import type { BobMode, ChatAttachment } from '../types';
+import type { BobMode, ChatAttachment, SiteLanguage } from '../types';
 import { createId, formatFileSize } from '../utils/bobLogic';
+import { getTranslations } from '../utils/i18n';
 
 const ACCEPTED_FILE_TYPES =
   'image/png,image/jpeg,image/webp,image/gif,application/pdf,.txt,.md,.csv,.json,.html,.css,.js,.ts,.xml';
@@ -51,6 +52,7 @@ function readFileAsBase64(file: File): Promise<string> {
 
 interface ComposerProps {
   mode: BobMode;
+  language?: SiteLanguage;
   value: string;
   attachments: ChatAttachment[];
   isStreaming: boolean;
@@ -67,6 +69,7 @@ interface ComposerProps {
 
 export function Composer({
   mode,
+  language = 'en',
   value,
   attachments,
   isStreaming,
@@ -81,6 +84,7 @@ export function Composer({
   onFocusChange,
 }: ComposerProps) {
   const isPro = mode === 'pro';
+  const t = getTranslations(language).composer;
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -104,7 +108,7 @@ export function Composer({
     if (!fileList || fileList.length === 0) return;
     const remaining = MAX_FILES - attachments.length;
     if (remaining <= 0) {
-      onFileError(`Up to ${MAX_FILES} files at a time.`);
+      onFileError(t.maxFilesError(MAX_FILES));
       return;
     }
 
@@ -114,11 +118,11 @@ export function Composer({
     for (const file of picked) {
       const mimeType = inferMimeType(file);
       if (!mimeType) {
-        onFileError(`I can read images, PDFs, and text files. Skipping "${file.name}".`);
+        onFileError(t.unsupportedFileError(file.name));
         continue;
       }
       if (file.size > MAX_BYTES_PER_FILE) {
-        onFileError(`"${file.name}" is over 6 MB. Mind sending a smaller copy?`);
+        onFileError(t.fileTooLargeError(file.name));
         continue;
       }
       try {
@@ -132,7 +136,7 @@ export function Composer({
           previewUrl: mimeType.startsWith('image/') ? `data:${mimeType};base64,${data}` : undefined,
         });
       } catch {
-        onFileError(`Couldn't read "${file.name}". Try attaching it again.`);
+        onFileError(t.fileReadError(file.name));
       }
     }
 
@@ -209,7 +213,7 @@ export function Composer({
               </span>
               <button
                 type="button"
-                aria-label={`Remove ${att.name}`}
+                aria-label={t.removeAttachmentAria(att.name)}
                 onClick={() => onRemoveAttachment(att.id)}
                 className="p-0.5 rounded-full text-[#8C8C92] hover:text-white cursor-pointer"
               >
@@ -235,8 +239,8 @@ export function Composer({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          aria-label="Attach image, PDF, or text file"
-          title="Attach image, PDF, or text file"
+          aria-label={t.attachAria}
+          title={t.attachAria}
           className="shrink-0 w-10 h-10 rounded-full inline-flex items-center justify-center text-[#8C8C92] hover:text-[#F5F2EC] hover:bg-white/8 transition-colors cursor-pointer"
         >
           <Paperclip className="w-4.5 h-4.5" />
@@ -256,8 +260,8 @@ export function Composer({
             setFocused(false);
             onFocusChange?.(false);
           }}
-          placeholder={isPro ? 'Ask Bob Pro anything…' : 'Ask Bob anything…'}
-          aria-label="Message Bob"
+          placeholder={isPro ? t.placeholderPro : t.placeholderRegular}
+          aria-label={t.messageAria}
           maxLength={8000}
           className={`composer-textarea flex-1 min-w-0 resize-none bg-transparent text-[#F5F2EC] placeholder:text-[#8C8C92] outline-none focus:outline-none focus-visible:outline-none py-2 leading-snug max-h-[160px] ${
             isLanding ? 'text-[16px]' : 'text-[15.5px]'
@@ -268,18 +272,18 @@ export function Composer({
           <button
             type="button"
             onClick={onStop}
-            aria-label="Stop reply"
+            aria-label={t.stopAria}
             className="shrink-0 h-10 px-3.5 rounded-full inline-flex items-center gap-1.5 bg-[#33333B] text-[#F5F2EC] hover:bg-[#42424C] text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
           >
             <Square className="w-3 h-3 fill-current" />
-            <span>Stop</span>
+            <span>{t.stop}</span>
           </button>
         ) : (
           <button
             type="button"
             onClick={onSubmit}
             disabled={!canSend}
-            aria-label="Send message"
+            aria-label={t.sendAria}
             className={`shrink-0 w-10 h-10 rounded-full inline-flex items-center justify-center transition-all duration-150 ${
               canSend
                 ? isPro

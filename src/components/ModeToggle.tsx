@@ -1,7 +1,9 @@
-import type { BobMode } from '../types';
+import type { BobMode, SiteLanguage } from '../types';
+import { getTranslations } from '../utils/i18n';
 
 interface ModeToggleProps {
   mode: BobMode;
+  language?: SiteLanguage;
   onChange: (mode: BobMode) => void;
   showCaption?: boolean;
   compact?: boolean;
@@ -9,17 +11,19 @@ interface ModeToggleProps {
 
 export function ModeToggle({
   mode,
+  language = 'en',
   onChange,
   showCaption = true,
   compact = false,
 }: ModeToggleProps) {
   const isPro = mode === 'pro';
+  const t = getTranslations(language).modeToggle;
 
   return (
     <div className={`inline-flex flex-col items-center ${compact ? 'gap-1' : 'gap-2'}`}>
       <div
         role="group"
-        aria-label="Bob mode"
+        aria-label={t.ariaLabel}
         className={`relative inline-grid grid-cols-2 rounded-full bg-[#18181D] p-1 ${
           compact ? 'text-[11px]' : 'text-xs'
         }`}
@@ -46,7 +50,7 @@ export function ModeToggle({
             compact ? 'px-3 py-1.5 min-h-[32px]' : 'px-4 py-2 min-h-[36px]'
           } ${!isPro ? 'text-white' : 'text-[#8C8C92] hover:text-[#F5F2EC]'}`}
         >
-          REGULAR
+          {t.regular}
         </button>
         <button
           type="button"
@@ -56,13 +60,13 @@ export function ModeToggle({
             compact ? 'px-3 py-1.5 min-h-[32px]' : 'px-4 py-2 min-h-[36px]'
           } ${isPro ? 'text-[#111115]' : 'text-[#8C8C92] hover:text-[#F5F2EC]'}`}
         >
-          PRO
+          {t.pro}
         </button>
       </div>
 
       {showCaption && (
         <p className="text-xs text-[#8C8C92] text-center">
-          Exactly like Bob. But with glasses.
+          {t.caption}
         </p>
       )}
     </div>

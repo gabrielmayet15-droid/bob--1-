@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Film } from 'lucide-react';
-import type { BobMode } from '../types';
-import { WHY_BOB_REASONS } from '../utils/bobLogic';
+import type { BobMode, SiteLanguage } from '../types';
+import { getTranslations } from '../utils/i18n';
 import { Bob } from './Bob';
+import { LanguageSelector } from './LanguageSelector';
 
 interface WhyBobPageProps {
   mode: BobMode;
+  language: SiteLanguage;
+  onLanguageChange: (lang: SiteLanguage) => void;
   onTalkToBob: () => void;
   scrollToTrailers?: boolean;
 }
@@ -239,9 +242,18 @@ function SectionVisual({ id, mode }: { id: (typeof TRAILER_SECTIONS)[number]['id
   );
 }
 
-export function WhyBobPage({ mode, onTalkToBob, scrollToTrailers = false }: WhyBobPageProps) {
+export function WhyBobPage({
+  mode,
+  language,
+  onLanguageChange,
+  onTalkToBob,
+  scrollToTrailers = false,
+}: WhyBobPageProps) {
   const isPro = mode === 'pro';
   const accent = isPro ? '#FFD16B' : '#E0472E';
+  const rootTranslations = getTranslations(language);
+  const t = rootTranslations.whyBob;
+  const disclaimer = rootTranslations.chat.disclaimer;
   const scrollWrapRef = useRef<HTMLDivElement | null>(null);
   const trailersSectionRef = useRef<HTMLElement | null>(null);
   const reasonsSectionRef = useRef<HTMLDivElement | null>(null);
@@ -275,6 +287,11 @@ export function WhyBobPage({ mode, onTalkToBob, scrollToTrailers = false }: WhyB
 
   const renderVideoCard = (video: VideoItem) => {
     const isPlaying = playingVideoId === video.id;
+    const translated = t.videos[video.id] ?? {
+      badge: video.badge,
+      title: video.title,
+      subtitle: video.subtitle,
+    };
     return (
       <article
         key={video.id}
@@ -302,7 +319,7 @@ export function WhyBobPage({ mode, onTalkToBob, scrollToTrailers = false }: WhyB
               setPlayingVideoId((curr) => (curr === video.id ? null : curr));
             }}
             className="w-full h-full object-contain bg-black"
-            aria-label={video.title}
+            aria-label={translated.title}
           />
         </div>
         <div className="mt-3.5 px-1 flex items-start justify-between gap-3">
@@ -311,12 +328,12 @@ export function WhyBobPage({ mode, onTalkToBob, scrollToTrailers = false }: WhyB
               className="text-[10px] font-mono tracking-[0.18em] uppercase"
               style={{ color: accent }}
             >
-              {video.badge}
+              {translated.badge}
             </span>
             <h3 className="font-bob-display text-lg text-[#F5F2EC] leading-snug mt-0.5">
-              {video.title}
+              {translated.title}
             </h3>
-            <p className="text-xs text-[#8C8C92] mt-0.5">{video.subtitle}</p>
+            <p className="text-xs text-[#8C8C92] mt-0.5">{translated.subtitle}</p>
           </div>
         </div>
       </article>
@@ -374,8 +391,8 @@ export function WhyBobPage({ mode, onTalkToBob, scrollToTrailers = false }: WhyB
   }, []);
 
   const displayedNumber = String(activeIndex + 1).padStart(2, '0');
-  const firstThirtyNine = WHY_BOB_REASONS.slice(0, 39);
-  const finale = WHY_BOB_REASONS[39];
+  const firstThirtyNine = t.reasons.slice(0, 39);
+  const finale = t.reasons[39];
 
   return (
     <div ref={scrollWrapRef} className="relative z-10 min-h-screen w-full text-[#F5F2EC]">
@@ -387,7 +404,7 @@ export function WhyBobPage({ mode, onTalkToBob, scrollToTrailers = false }: WhyB
           className="inline-flex items-center gap-2 text-sm text-[#8C8C92] hover:text-[#F5F2EC] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to Bob</span>
+          <span>{t.backToBob}</span>
         </button>
 
         <span
@@ -397,34 +414,42 @@ export function WhyBobPage({ mode, onTalkToBob, scrollToTrailers = false }: WhyB
           Bob
         </span>
 
-        <button
-          type="button"
-          onClick={onTalkToBob}
-          className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-            isPro
-              ? 'bg-[#FFD16B] text-[#111115] hover:bg-[#FFDC8C]'
-              : 'bg-[#E0472E] text-white hover:bg-[#EE563C]'
-          }`}
-        >
-          Talk to Bob
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <LanguageSelector
+            language={language}
+            mode={mode}
+            ariaLabel={rootTranslations.languageMenuLabel}
+            onChange={onLanguageChange}
+          />
+          <button
+            type="button"
+            onClick={onTalkToBob}
+            className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              isPro
+                ? 'bg-[#FFD16B] text-[#111115] hover:bg-[#FFDC8C]'
+                : 'bg-[#E0472E] text-white hover:bg-[#EE563C]'
+            }`}
+          >
+            {t.talkToBob}
+          </button>
+        </div>
       </header>
 
       {/* Opening trailer hero */}
       <section className="min-h-[62vh] flex flex-col items-center justify-center px-6 py-12 text-center">
         <Bob mood="happy" mode={mode} size={136} className="mb-6" />
         <p className="text-xs tracking-[0.22em] text-[#8C8C92] mb-4">
-          A SHORT FEATURE PRESENTATION
+          {t.featurePresentation}
         </p>
         <h1
           className={`font-bob-trailer uppercase leading-[0.94] max-w-5xl text-[clamp(3.2rem,9.5vw,7.8rem)] trailer-sweep-text ${
             isPro ? 'trailer-sweep-text-pro' : ''
           }`}
         >
-          WHY BOB?
+          {t.heroTitle}
         </h1>
         <p className="mt-6 text-sm md:text-base text-[#8C8C92] max-w-md">
-          Scroll down. It does not take forty-seven paragraphs.
+          {t.heroSubtitle}
         </p>
       </section>
 
@@ -439,17 +464,17 @@ export function WhyBobPage({ mode, onTalkToBob, scrollToTrailers = false }: WhyB
           <div>
             <p className="inline-flex items-center gap-1.5 text-[11px] tracking-[0.2em] text-[#8C8C92] uppercase">
               <Film className="w-3.5 h-3.5" style={{ color: accent }} />
-              <span>Feature Reel</span>
+              <span>{t.featureReelLabel}</span>
             </p>
             <h2
               id="bob-trailers-heading"
               className="font-bob-display text-2xl sm:text-3xl tracking-tight text-[#F5F2EC] mt-1"
             >
-              Watch the trailers
+              {t.watchTrailersTitle}
             </h2>
           </div>
           <p className="text-xs text-[#8C8C92]">
-            Five short films. Press play on any.
+            {t.watchTrailersSubtitle}
           </p>
         </div>
 
@@ -468,17 +493,17 @@ export function WhyBobPage({ mode, onTalkToBob, scrollToTrailers = false }: WhyB
           <div>
             <p className="inline-flex items-center gap-1.5 text-[11px] tracking-[0.2em] text-[#8C8C92] uppercase">
               <BookOpen className="w-3.5 h-3.5" style={{ color: accent }} />
-              <span>Story</span>
+              <span>{t.storyLabel}</span>
             </p>
             <h2
               id="bob-story-heading"
               className="font-bob-display text-2xl sm:text-3xl tracking-tight text-[#F5F2EC] mt-1"
             >
-              The Story of Bob
+              {t.storyTitle}
             </h2>
           </div>
           <p className="text-xs text-[#8C8C92]">
-            Five chapters. Watch in order or jump anywhere.
+            {t.storySubtitle}
           </p>
         </div>
 
@@ -489,7 +514,7 @@ export function WhyBobPage({ mode, onTalkToBob, scrollToTrailers = false }: WhyB
 
       {/* Four trailer-style Anton title sections with bespoke visual moments and tight pacing */}
       <div className="divide-y divide-white/[0.06] max-w-5xl mx-auto">
-        {TRAILER_SECTIONS.map((section, idx) => (
+        {t.trailerSections.map((section, idx) => (
           <section
             key={section.id}
             className="min-h-[52vh] flex flex-col items-center justify-center px-6 md:px-12 py-14 text-center"
@@ -518,7 +543,7 @@ export function WhyBobPage({ mode, onTalkToBob, scrollToTrailers = false }: WhyB
         <div className="max-w-4xl mx-auto">
           <div className="sticky top-[68px] z-20 flex items-baseline justify-between py-3.5 mb-6 bg-black/90 border-b border-white/10">
             <p className="text-xs tracking-[0.18em] text-[#8C8C92] uppercase">
-              Reasons to pick Bob
+              {t.reasonsHeader}
             </p>
             <div
               data-testid="why-bob-counter"
@@ -614,12 +639,12 @@ export function WhyBobPage({ mode, onTalkToBob, scrollToTrailers = false }: WhyB
               : 'bg-[#E0472E] text-white hover:bg-[#EE563C]'
           }`}
         >
-          <span>Talk to Bob</span>
+          <span>{t.talkToBob}</span>
           <ArrowRight className="w-4.5 h-4.5" />
         </button>
 
         <footer className="mt-16 max-w-xl text-xs text-[#8C8C92] leading-relaxed">
-          Bob is an AI and can make mistakes, but you'll forgive him. Please check important things. Bob Pro is Bob with glasses.
+          {disclaimer}
         </footer>
       </section>
     </div>
