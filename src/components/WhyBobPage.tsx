@@ -25,6 +25,20 @@ const BOB_VIDEOS = [
     subtitle: 'The sequel. Same Bob, sharper focus.',
     src: '/videos/Bob_2_An_Excellent_AI.mp4',
   },
+  {
+    id: 'trailer-3',
+    badge: 'FEATURE 03',
+    title: 'Bob 3: Stuff Bob Can Do',
+    subtitle: 'Everyday tasks, handled without the drama.',
+    src: '/videos/Bob_3_Stuff_Bob_Can_Do.mp4',
+  },
+  {
+    id: 'trailer-4',
+    badge: 'FEATURE 04',
+    title: 'Bob 4: The Answer Tournament',
+    subtitle: 'Bracket-style clarity. One winner: the answer.',
+    src: '/videos/Bob_4_The_Answer_Tournament.mp4',
+  },
 ] as const;
 
 const TRAILER_SECTIONS = [
@@ -311,7 +325,7 @@ export function WhyBobPage({ mode, onTalkToBob, scrollToTrailers = false }: WhyB
         </p>
       </section>
 
-      {/* Cinema double-feature: both Bob videos */}
+      {/* Cinema feature reel: all four Bob videos */}
       <section
         id="bob-trailers"
         ref={trailersSectionRef}
@@ -322,7 +336,7 @@ export function WhyBobPage({ mode, onTalkToBob, scrollToTrailers = false }: WhyB
           <div>
             <p className="inline-flex items-center gap-1.5 text-[11px] tracking-[0.2em] text-[#8C8C92] uppercase">
               <Film className="w-3.5 h-3.5" style={{ color: accent }} />
-              <span>Double Feature</span>
+              <span>Feature Reel</span>
             </p>
             <h2
               id="bob-trailers-heading"
@@ -332,7 +346,7 @@ export function WhyBobPage({ mode, onTalkToBob, scrollToTrailers = false }: WhyB
             </h2>
           </div>
           <p className="text-xs text-[#8C8C92]">
-            Two short films. Press play on either.
+            Four short films. Press play on any.
           </p>
         </div>
 
