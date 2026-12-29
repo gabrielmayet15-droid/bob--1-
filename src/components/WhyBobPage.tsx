@@ -47,6 +47,13 @@ const BOB_VIDEOS: readonly VideoItem[] = [
     subtitle: 'Bracket-style clarity. One winner: the answer.',
     src: '/videos/Bob_4_The_Answer_Tournament.mp4',
   },
+  {
+    id: 'trailer-5',
+    badge: 'FEATURE 05',
+    title: 'Bob 5: Random Stuff',
+    subtitle: 'A few more things Bob can handle on the spot.',
+    src: '/videos/Bob_5_Random_Stuff.mp4',
+  },
 ];
 
 const STORY_VIDEOS: readonly VideoItem[] = [
@@ -442,7 +449,7 @@ export function WhyBobPage({ mode, onTalkToBob, scrollToTrailers = false }: WhyB
             </h2>
           </div>
           <p className="text-xs text-[#8C8C92]">
-            Four short films. Press play on any.
+            Five short films. Press play on any.
           </p>
         </div>
 
