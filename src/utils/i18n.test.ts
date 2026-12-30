@@ -20,6 +20,7 @@ const EXPECTED_VIDEO_IDS = [
   'story-3',
   'story-4',
   'story-5',
+  'real-story-1',
 ];
 
 test('LANGUAGE_OPTIONS exposes English plus French, Italian, Spanish, Chinese, and Japanese', () => {
@@ -27,7 +28,7 @@ test('LANGUAGE_OPTIONS exposes English plus French, Italian, Spanish, Chinese, a
   assert.deepEqual(codes, EXPECTED_LANGUAGES);
 });
 
-test('all supported languages have complete translations, 4 chips, 4 trailer sections, 10 videos, and 40 reasons', () => {
+test('all supported languages have complete translations, 4 chips, 4 trailer sections, 11 videos, and 40 reasons', () => {
   for (const lang of EXPECTED_LANGUAGES) {
     const t = TRANSLATIONS[lang];
     assert.ok(t, `Missing translation bundle for ${lang}`);

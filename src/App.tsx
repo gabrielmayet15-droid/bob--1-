@@ -1192,21 +1192,42 @@ export default function App() {
             {/* Letter-by-letter springing headline */}
             <h1
               aria-label={t.landing.headline}
-              className="font-bob-display text-[clamp(2.25rem,6vw,3.6rem)] leading-[1.06] tracking-[-0.02em] text-[#F5F2EC] mb-2.5"
+              className="font-bob-display text-[clamp(2.25rem,6vw,3.6rem)] leading-[1.06] tracking-[-0.02em] text-[#F5F2EC] mb-2.5 sm:whitespace-nowrap"
             >
-              {t.landing.headline.split('').map((char, idx) => (
-                <span
-                  key={`${language}-${char}-${idx}`}
-                  aria-hidden="true"
-                  className="inline-block animate-letter-spring"
-                  style={{
-                    animationDelay: `${hasSeenIntro ? 0 : 720 + idx * 38}ms`,
-                    minWidth: char === ' ' ? '0.28em' : undefined,
-                  }}
-                >
-                  {char}
-                </span>
-              ))}
+              {(() => {
+                let charIndex = 0;
+                return t.landing.headline.split(' ').map((word, wordIdx, words) => (
+                  <span
+                    key={`${language}-word-${wordIdx}`}
+                    className="inline-block whitespace-nowrap"
+                  >
+                    {word.split('').map((char) => {
+                      const idx = charIndex++;
+                      return (
+                        <span
+                          key={`${language}-${char}-${idx}`}
+                          aria-hidden="true"
+                          className="inline-block animate-letter-spring"
+                          style={{
+                            animationDelay: `${hasSeenIntro ? 0 : 720 + idx * 38}ms`,
+                          }}
+                        >
+                          {char}
+                        </span>
+                      );
+                    })}
+                    {wordIdx < words.length - 1 && (
+                      <span
+                        aria-hidden="true"
+                        className="inline-block"
+                        style={{ minWidth: '0.28em' }}
+                      >
+                        {' '}
+                      </span>
+                    )}
+                  </span>
+                ));
+              })()}
             </h1>
 
             <p className="text-[16px] sm:text-[18px] text-[#8C8C92] mb-8">

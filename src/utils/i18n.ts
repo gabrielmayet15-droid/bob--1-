@@ -130,6 +130,9 @@ export interface SiteTranslations {
     storyLabel: string;
     storyTitle: string;
     storySubtitle: string;
+    realStoryLabel: string;
+    realStoryTitle: string;
+    realStorySubtitle: string;
     reasonsHeader: string;
     trailerSections: readonly {
       id: 'letters' | 'palindrome' | 'honest' | 'five';
@@ -269,6 +272,9 @@ const en: SiteTranslations = {
     storyLabel: 'Story',
     storyTitle: 'The Story of Bob',
     storySubtitle: 'Five chapters. Watch in order or jump anywhere.',
+    realStoryLabel: 'Real Story',
+    realStoryTitle: 'The Real Story of Bob',
+    realStorySubtitle: 'The unscripted feature. One film, full screen.',
     reasonsHeader: 'Reasons to pick Bob',
     trailerSections: [
       {
@@ -342,6 +348,11 @@ const en: SiteTranslations = {
         badge: 'CHAPTER 05',
         title: 'The Story of Bob 5: The Day Bob Became an AI',
         subtitle: 'The final chapter before he started answering you.',
+      },
+      'real-story-1': {
+        badge: 'REAL STORY',
+        title: 'The Real Story of Bob',
+        subtitle: 'How it actually happened, from start to finish.',
       },
     },
     reasons: [
@@ -513,6 +524,9 @@ const fr: SiteTranslations = {
     storyLabel: 'Histoire',
     storyTitle: 'L’Histoire de Bob',
     storySubtitle: 'Cinq chapitres. Regardez dans l’ordre ou où vous voulez.',
+    realStoryLabel: 'Histoire vraie',
+    realStoryTitle: 'La Vraie Histoire de Bob',
+    realStorySubtitle: 'Le grand format. Un seul film, en grand.',
     reasonsHeader: 'Raisons de choisir Bob',
     trailerSections: [
       {
@@ -586,6 +600,11 @@ const fr: SiteTranslations = {
         badge: 'CHAPITRE 05',
         title: 'L’Histoire de Bob 5 : Le Jour où Bob est Devenu une IA',
         subtitle: 'Le dernier chapitre avant qu’il ne commence à vous répondre.',
+      },
+      'real-story-1': {
+        badge: 'HISTOIRE VRAIE',
+        title: 'La Vraie Histoire de Bob',
+        subtitle: 'Comment tout s’est vraiment passé, du début à la fin.',
       },
     },
     reasons: [
@@ -756,6 +775,9 @@ const it: SiteTranslations = {
     storyLabel: 'Storia',
     storyTitle: 'La Storia di Bob',
     storySubtitle: 'Cinque capitoli. Guardali in ordine o salta dove vuoi.',
+    realStoryLabel: 'Storia vera',
+    realStoryTitle: 'La Vera Storia di Bob',
+    realStorySubtitle: 'Il film principale. Un solo video, in grande.',
     reasonsHeader: 'Motivi per scegliere Bob',
     trailerSections: [
       {
@@ -829,6 +851,11 @@ const it: SiteTranslations = {
         badge: 'CAPITOLO 05',
         title: 'La Storia di Bob 5: Il Giorno in cui Bob Diventò un’IA',
         subtitle: 'L’ultimo capitolo prima che iniziasse a risponderti.',
+      },
+      'real-story-1': {
+        badge: 'STORIA VERA',
+        title: 'La Vera Storia di Bob',
+        subtitle: 'Come è andata davvero, dall’inizio alla fine.',
       },
     },
     reasons: [
@@ -999,6 +1026,9 @@ const es: SiteTranslations = {
     storyLabel: 'Historia',
     storyTitle: 'La Historia de Bob',
     storySubtitle: 'Cinco capítulos. Míralos en orden o salta donde quieras.',
+    realStoryLabel: 'Historia real',
+    realStoryTitle: 'La Verdadera Historia de Bob',
+    realStorySubtitle: 'El especial completo. Un solo video, en grande.',
     reasonsHeader: 'Razones para elegir a Bob',
     trailerSections: [
       {
@@ -1072,6 +1102,11 @@ const es: SiteTranslations = {
         badge: 'CAPÍTULO 05',
         title: 'La Historia de Bob 5: El Día en que Bob se Convirtió en IA',
         subtitle: 'El último capítulo antes de empezar a responderte.',
+      },
+      'real-story-1': {
+        badge: 'HISTORIA REAL',
+        title: 'La Verdadera Historia de Bob',
+        subtitle: 'Cómo ocurrió realmente, de principio a fin.',
       },
     },
     reasons: [
@@ -1241,6 +1276,9 @@ const zh: SiteTranslations = {
     storyLabel: '故事',
     storyTitle: 'Bob 的故事',
     storySubtitle: '五个章节，按顺序看或随便挑着看。',
+    realStoryLabel: '真实故事',
+    realStoryTitle: 'Bob 的真实故事',
+    realStorySubtitle: '完整特别篇。独立大片，大屏呈现。',
     reasonsHeader: '选择 Bob 的理由',
     trailerSections: [
       {
@@ -1314,6 +1352,11 @@ const zh: SiteTranslations = {
         badge: '第 05 章',
         title: 'Bob 的故事 5：Bob 成为 AI 的那天',
         subtitle: '在开始回答你问题之前的最后一章。',
+      },
+      'real-story-1': {
+        badge: '真实故事',
+        title: 'Bob 的真实故事',
+        subtitle: '从头到尾，事情究竟是如何发生的。',
       },
     },
     reasons: [
@@ -1483,6 +1526,9 @@ const ja: SiteTranslations = {
     storyLabel: 'ストーリー',
     storyTitle: 'Bob の物語',
     storySubtitle: '全5章。順番に見ても、好きなところからでも。',
+    realStoryLabel: 'リアルストーリー',
+    realStoryTitle: 'Bob の本当の物語',
+    realStorySubtitle: '本編特別版。1本だけの特大シアター表示。',
     reasonsHeader: 'Bob を選ぶ理由',
     trailerSections: [
       {
@@ -1556,6 +1602,11 @@ const ja: SiteTranslations = {
         badge: '第 05 章',
         title: 'Bob の物語 5：Bob が AI になった日',
         subtitle: 'あなたに答えるようになる直前の最終章。',
+      },
+      'real-story-1': {
+        badge: 'リアルストーリー',
+        title: 'Bob の本当の物語',
+        subtitle: '最初から最後まで、本当に起きたこと。',
       },
     },
     reasons: [

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, Film } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Film, Sparkles } from 'lucide-react';
 import type { BobMode, SiteLanguage } from '../types';
 import { getTranslations } from '../utils/i18n';
 import { Bob } from './Bob';
@@ -96,6 +96,14 @@ const STORY_VIDEOS: readonly VideoItem[] = [
     src: '/videos/The_Story_of_Bob_5_The_Day_Bob_Became_an_AI.mp4',
   },
 ];
+
+const REAL_STORY_VIDEO: VideoItem = {
+  id: 'real-story-1',
+  badge: 'REAL STORY',
+  title: 'The Real Story of Bob',
+  subtitle: 'How it actually happened, from start to finish.',
+  src: '/videos/The_Real_Story_of_Bob.mp4',
+};
 
 const TRAILER_SECTIONS = [
   {
@@ -285,7 +293,7 @@ export function WhyBobPage({
     }
   };
 
-  const renderVideoCard = (video: VideoItem) => {
+  const renderVideoCard = (video: VideoItem, featured = false) => {
     const isPlaying = playingVideoId === video.id;
     const translated = t.videos[video.id] ?? {
       badge: video.badge,
@@ -295,7 +303,9 @@ export function WhyBobPage({
     return (
       <article
         key={video.id}
-        className="rounded-3xl bg-[#101015] p-3 sm:p-4 transition-shadow"
+        className={`rounded-3xl bg-[#101015] transition-shadow ${
+          featured ? 'p-4 sm:p-6' : 'p-3 sm:p-4'
+        }`}
         style={{
           boxShadow: isPlaying
             ? `0 0 0 1px ${accent}99, 0 18px 48px -18px ${accent}44`
@@ -330,10 +340,16 @@ export function WhyBobPage({
             >
               {translated.badge}
             </span>
-            <h3 className="font-bob-display text-lg text-[#F5F2EC] leading-snug mt-0.5">
+            <h3
+              className={`font-bob-display text-[#F5F2EC] leading-snug mt-0.5 ${
+                featured ? 'text-xl sm:text-2xl' : 'text-lg'
+              }`}
+            >
               {translated.title}
             </h3>
-            <p className="text-xs text-[#8C8C92] mt-0.5">{translated.subtitle}</p>
+            <p className={`text-[#8C8C92] mt-0.5 ${featured ? 'text-sm' : 'text-xs'}`}>
+              {translated.subtitle}
+            </p>
           </div>
         </div>
       </article>
@@ -453,7 +469,7 @@ export function WhyBobPage({
         </p>
       </section>
 
-      {/* Cinema feature reel: all four Bob videos */}
+      {/* Cinema feature reel: all Bob trailer videos */}
       <section
         id="bob-trailers"
         ref={trailersSectionRef}
@@ -510,6 +526,33 @@ export function WhyBobPage({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {STORY_VIDEOS.map((video) => renderVideoCard(video))}
         </div>
+      </section>
+
+      {/* Real Story section: featured single large video */}
+      <section
+        id="bob-real-story"
+        className="px-5 md:px-10 pb-16 pt-2 max-w-6xl mx-auto scroll-mt-20"
+        aria-labelledby="bob-real-story-heading"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-[11px] tracking-[0.2em] text-[#8C8C92] uppercase">
+              <Sparkles className="w-3.5 h-3.5" style={{ color: accent }} />
+              <span>{t.realStoryLabel}</span>
+            </p>
+            <h2
+              id="bob-real-story-heading"
+              className="font-bob-display text-2xl sm:text-3xl tracking-tight text-[#F5F2EC] mt-1"
+            >
+              {t.realStoryTitle}
+            </h2>
+          </div>
+          <p className="text-xs text-[#8C8C92]">
+            {t.realStorySubtitle}
+          </p>
+        </div>
+
+        <div>{renderVideoCard(REAL_STORY_VIDEO, true)}</div>
       </section>
 
       {/* Four trailer-style Anton title sections with bespoke visual moments and tight pacing */}
@@ -593,11 +636,7 @@ export function WhyBobPage({
                     <span className="text-xs font-mono tabular-nums text-[#8C8C92] shrink-0">
                       {String(idx + 1).padStart(2, '0')}
                     </span>
-                    <p
-                      className={`font-bob-display tracking-tight leading-[1.16] ${
-                        progress > 0.65 ? 'text-lg md:text-2xl' : 'text-xl md:text-3xl'
-                      }`}
-                    >
+                    <p className="font-bob-display tracking-tight leading-[1.16] text-xl md:text-3xl">
                       {reason}
                     </p>
                   </div>
