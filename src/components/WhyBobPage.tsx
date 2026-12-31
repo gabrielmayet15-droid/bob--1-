@@ -128,7 +128,19 @@ const TRAILER_SECTIONS = [
   },
 ] as const;
 
-function SectionVisual({ id, mode }: { id: (typeof TRAILER_SECTIONS)[number]['id']; mode: BobMode }) {
+function SectionVisual({
+  id,
+  mode,
+  reusedBLabel,
+  liveSearchUnavailableLabel,
+  liveSearchUnavailableQuote,
+}: {
+  id: (typeof TRAILER_SECTIONS)[number]['id'];
+  mode: BobMode;
+  reusedBLabel: string;
+  liveSearchUnavailableLabel: string;
+  liveSearchUnavailableQuote: string;
+}) {
   const isPro = mode === 'pro';
   const accent = isPro ? '#FFD16B' : '#E0472E';
 
@@ -171,7 +183,7 @@ function SectionVisual({ id, mode }: { id: (typeof TRAILER_SECTIONS)[number]['id
             fontFamily="Archivo, sans-serif"
             letterSpacing="1.2"
           >
-            REUSED B
+            {reusedBLabel}
           </text>
         </svg>
       </div>
@@ -209,9 +221,9 @@ function SectionVisual({ id, mode }: { id: (typeof TRAILER_SECTIONS)[number]['id
           className="rounded-2xl bg-[#131318] px-5 py-3.5 text-left max-w-[260px]"
           style={{ boxShadow: '0 0 0 1px rgba(245,242,236,0.1)' }}
         >
-          <p className="text-xs text-[#8C8C92]">When live search is unavailable</p>
+          <p className="text-xs text-[#8C8C92]">{liveSearchUnavailableLabel}</p>
           <p className="text-sm text-[#F5F2EC] mt-1 leading-snug">
-            &ldquo;No idea—I can&apos;t see live data yet. Here&apos;s where to check.&rdquo;
+            &ldquo;{liveSearchUnavailableQuote}&rdquo;
           </p>
         </div>
       </div>
@@ -576,7 +588,13 @@ export function WhyBobPage({
             <p className="mt-4 text-sm md:text-base text-[#8C8C92] max-w-lg">
               {section.caption}
             </p>
-            <SectionVisual id={section.id} mode={mode} />
+            <SectionVisual
+              id={section.id}
+              mode={mode}
+              reusedBLabel={t.reusedBLabel}
+              liveSearchUnavailableLabel={t.liveSearchUnavailableLabel}
+              liveSearchUnavailableQuote={t.liveSearchUnavailableQuote}
+            />
           </section>
         ))}
       </div>

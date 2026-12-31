@@ -134,6 +134,9 @@ export interface SiteTranslations {
     realStoryTitle: string;
     realStorySubtitle: string;
     reasonsHeader: string;
+    reusedBLabel: string;
+    liveSearchUnavailableLabel: string;
+    liveSearchUnavailableQuote: string;
     trailerSections: readonly {
       id: 'letters' | 'palindrome' | 'honest' | 'five';
       title: string;
@@ -276,6 +279,9 @@ const en: SiteTranslations = {
     realStoryTitle: 'The Real Story of Bob',
     realStorySubtitle: 'The unscripted feature. One film, full screen.',
     reasonsHeader: 'Reasons to pick Bob',
+    reusedBLabel: 'REUSED B',
+    liveSearchUnavailableLabel: 'When live search is unavailable',
+    liveSearchUnavailableQuote: "No idea—I can't see live data yet. Here's where to check.",
     trailerSections: [
       {
         id: 'letters',
@@ -528,6 +534,9 @@ const fr: SiteTranslations = {
     realStoryTitle: 'La Vraie Histoire de Bob',
     realStorySubtitle: 'Le grand format. Un seul film, en grand.',
     reasonsHeader: 'Raisons de choisir Bob',
+    reusedBLabel: 'B RÉUTILISÉ',
+    liveSearchUnavailableLabel: 'Quand la recherche en direct est indisponible',
+    liveSearchUnavailableQuote: 'Aucune idée — je ne peux pas encore voir les données en direct. Voici où vérifier.',
     trailerSections: [
       {
         id: 'letters',
@@ -779,6 +788,9 @@ const it: SiteTranslations = {
     realStoryTitle: 'La Vera Storia di Bob',
     realStorySubtitle: 'Il film principale. Un solo video, in grande.',
     reasonsHeader: 'Motivi per scegliere Bob',
+    reusedBLabel: 'B RIUTILIZZATA',
+    liveSearchUnavailableLabel: 'Quando la ricerca in tempo reale non è disponibile',
+    liveSearchUnavailableQuote: 'Nessuna idea — non riesco ancora a vedere i dati in tempo reale. Ecco dove controllare.',
     trailerSections: [
       {
         id: 'letters',
@@ -1030,6 +1042,9 @@ const es: SiteTranslations = {
     realStoryTitle: 'La Verdadera Historia de Bob',
     realStorySubtitle: 'El especial completo. Un solo video, en grande.',
     reasonsHeader: 'Razones para elegir a Bob',
+    reusedBLabel: 'B REUTILIZADA',
+    liveSearchUnavailableLabel: 'Cuando la búsqueda en vivo no está disponible',
+    liveSearchUnavailableQuote: 'Ni idea: todavía no puedo ver datos en vivo. Aquí es donde comprobarlo.',
     trailerSections: [
       {
         id: 'letters',
@@ -1280,6 +1295,9 @@ const zh: SiteTranslations = {
     realStoryTitle: 'Bob 的真实故事',
     realStorySubtitle: '完整特别篇。独立大片，大屏呈现。',
     reasonsHeader: '选择 Bob 的理由',
+    reusedBLabel: '共用的 B',
+    liveSearchUnavailableLabel: '当实时搜索不可用时',
+    liveSearchUnavailableQuote: '不知道——我还看不到实时数据。你可以去这里查一下。',
     trailerSections: [
       {
         id: 'letters',
@@ -1530,6 +1548,9 @@ const ja: SiteTranslations = {
     realStoryTitle: 'Bob の本当の物語',
     realStorySubtitle: '本編特別版。1本だけの特大シアター表示。',
     reasonsHeader: 'Bob を選ぶ理由',
+    reusedBLabel: '使い回した B',
+    liveSearchUnavailableLabel: 'リアルタイム検索が利用できないとき',
+    liveSearchUnavailableQuote: 'わかりません — まだリアルタイムデータを見られません。確認先はこちらです。',
     trailerSections: [
       {
         id: 'letters',

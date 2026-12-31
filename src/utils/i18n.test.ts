@@ -35,6 +35,9 @@ test('all supported languages have complete translations, 4 chips, 4 trailer sec
     assert.ok(t.landing.headline.trim().length > 0);
     assert.ok(t.landing.subtitle.trim().length > 0);
     assert.equal(t.landing.suggestionChips.length, 4);
+    assert.ok(t.whyBob.reusedBLabel.trim().length > 0);
+    assert.ok(t.whyBob.liveSearchUnavailableLabel.trim().length > 0);
+    assert.ok(t.whyBob.liveSearchUnavailableQuote.trim().length > 0);
     assert.equal(t.whyBob.trailerSections.length, 4);
     assert.equal(t.whyBob.reasons.length, 40);
 
