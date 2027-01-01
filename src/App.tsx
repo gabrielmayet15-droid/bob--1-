@@ -28,6 +28,11 @@ import {
   createId,
   deriveChatTitle,
   formatFileSize,
+  isChristmasSeason,
+  isEasterSeason,
+  isHalloweenSeason,
+  isSummerSeason,
+  isWinterSeason,
   SLEEPY_IDLE_MS,
 } from './utils/bobLogic';
 import { getTranslations } from './utils/i18n';
@@ -61,12 +66,16 @@ import { playBobChime, playBobPop } from './utils/sound';
 import { AmbientBackdrop } from './components/AmbientBackdrop';
 import { Bob } from './components/Bob';
 import { ChatDrawer } from './components/ChatDrawer';
+import { ChristmasPresents } from './components/ChristmasPresents';
 import { Composer } from './components/Composer';
+import { EasterDecor } from './components/EasterDecor';
+import { HalloweenDecor } from './components/HalloweenDecor';
 import { useFirebaseAuth } from './components/FirebaseProvider';
 import { LanguageSelector } from './components/LanguageSelector';
 import { MarkdownMessage } from './components/MarkdownMessage';
 import { ModeToggle } from './components/ModeToggle';
 import { ProUnlockModal } from './components/ProUnlockModal';
+import { SummerDecor } from './components/SummerDecor';
 import { WhyBobPage } from './components/WhyBobPage';
 
 export default function App() {
@@ -82,6 +91,23 @@ export default function App() {
 
   const [view, setView] = useState<AppView>('chat');
   const [scrollToTrailers, setScrollToTrailers] = useState(false);
+  const [isWatchingVideo, setIsWatchingVideo] = useState(false);
+  const [isWinter, setIsWinter] = useState<boolean>(() => isWinterSeason());
+  const [isChristmas, setIsChristmas] = useState<boolean>(() => isChristmasSeason());
+  const [isEaster, setIsEaster] = useState<boolean>(() => isEasterSeason());
+  const [isSummer, setIsSummer] = useState<boolean>(() => isSummerSeason());
+  const [isHalloween, setIsHalloween] = useState<boolean>(() => isHalloweenSeason());
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setIsWinter(isWinterSeason());
+      setIsChristmas(isChristmasSeason());
+      setIsEaster(isEasterSeason());
+      setIsSummer(isSummerSeason());
+      setIsHalloween(isHalloweenSeason());
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, []);
   const [proUnlockedAt, setProUnlockedAt] = useState<number | null>(() => loadProUnlockedAt(null));
   const [proModalOpen, setProModalOpen] = useState(false);
   const [mode, setMode] = useState<BobMode>(() => loadMode());
@@ -163,6 +189,17 @@ export default function App() {
   const messages = activeSession?.messages ?? [];
   const isLoadingActiveChat = loadingChatId !== null && loadingChatId === activeChatId;
   const isLanding = messages.length === 0 && !isLoadingActiveChat;
+  const isHavingConversation = view === 'chat' && !isLanding;
+  const showSnowfall = isWinter && !isHavingConversation && !(view === 'why' && isWatchingVideo);
+  const activeSeason = isWinter
+    ? 'winter'
+    : isEaster
+      ? 'easter'
+      : isSummer
+        ? 'summer'
+        : isHalloween
+          ? 'halloween'
+          : undefined;
 
   // Sync data-mode attribute for CSS accent variables
   useEffect(() => {
@@ -1022,14 +1059,35 @@ export default function App() {
 
   if (view === 'why') {
     return (
-      <div className="relative min-h-screen bg-black text-[#F5F2EC]" data-mode={mode}>
-        <AmbientBackdrop mode={mode} bobCentered={false} />
+      <div
+        className="relative min-h-screen bg-black text-[#F5F2EC]"
+        data-mode={mode}
+        data-season={activeSeason}
+      >
+        <AmbientBackdrop
+          mode={mode}
+          bobCentered={false}
+          winterTheme={isWinter}
+          christmasTheme={isChristmas}
+          easterTheme={isEaster}
+          summerTheme={isSummer}
+          halloweenTheme={isHalloween}
+          showSnowfall={showSnowfall}
+        />
+        {isEaster && <EasterDecor hideBunny={isWatchingVideo} />}
+        {isHalloween && <HalloweenDecor />}
         <WhyBobPage
           mode={mode}
           language={language}
           onLanguageChange={handleLanguageChange}
           scrollToTrailers={scrollToTrailers}
+          onVideoPlayingChange={setIsWatchingVideo}
+          christmasTheme={isChristmas}
+          summerTheme={isSummer}
+          easterTheme={isEaster}
+          halloweenTheme={isHalloween}
           onTalkToBob={() => {
+            setIsWatchingVideo(false);
             setScrollToTrailers(false);
             setView('chat');
             setComposerFocusTick((t) => t + 1);
@@ -1043,8 +1101,20 @@ export default function App() {
     <div
       className="relative min-h-[100dvh] flex flex-col bg-black text-[#F5F2EC] font-bob-body"
       data-mode={mode}
+      data-season={activeSeason}
     >
-      <AmbientBackdrop mode={mode} bobCentered={isLanding} />
+      <AmbientBackdrop
+        mode={mode}
+        bobCentered={isLanding}
+        winterTheme={isWinter}
+        christmasTheme={isChristmas}
+        easterTheme={isEaster}
+        summerTheme={isSummer}
+        halloweenTheme={isHalloween}
+        showSnowfall={showSnowfall}
+      />
+      {isEaster && <EasterDecor />}
+      {isHalloween && <HalloweenDecor />}
 
       {/* Screen reader live announcement for streaming replies */}
       <div aria-live="polite" aria-atomic="true" className="sr-only">
@@ -1186,6 +1256,10 @@ export default function App() {
                 talkPulse={talkPulse}
                 ingestBurst={ingestBurst}
                 onLand={handleBobLand}
+                christmasTheme={isChristmas}
+                summerTheme={isSummer}
+                easterTheme={isEaster}
+                halloweenTheme={isHalloween}
               />
             </div>
 
@@ -1245,6 +1319,8 @@ export default function App() {
                 isStreaming={isStreaming}
                 isLanding
                 autoFocus
+                winterTheme={isWinter}
+                summerTheme={isSummer}
                 onChange={setInputValue}
                 onAddAttachments={handleAddAttachments}
                 onRemoveAttachment={(id) =>
@@ -1309,6 +1385,10 @@ export default function App() {
                   talkPulse={talkPulse}
                   ingestBurst={ingestBurst}
                   onLand={handleBobLand}
+                  christmasTheme={isChristmas}
+                  summerTheme={isSummer}
+                  easterTheme={isEaster}
+                  halloweenTheme={isHalloween}
                   className="transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                 />
                 <div className="text-left">
@@ -1493,6 +1573,8 @@ export default function App() {
                 attachments={attachments}
                 isStreaming={isStreaming}
                 autoFocus={false}
+                winterTheme={isWinter}
+                summerTheme={isSummer}
                 onChange={setInputValue}
                 onAddAttachments={handleAddAttachments}
                 onRemoveAttachment={(id) =>
@@ -1523,6 +1605,22 @@ export default function App() {
             {t.chat.disclaimer}
           </p>
         </footer>
+      )}
+
+      {/* Christmas presents at the bottom of the page (Dec 20 - Dec 31) */}
+      {isChristmas && (
+        <ChristmasPresents
+          variant="fixed"
+          className={isLanding ? '' : 'hidden lg:flex'}
+        />
+      )}
+
+      {/* Summer beach scene at the bottom of the page (Jun 21 - Sep 22) */}
+      {isSummer && (
+        <SummerDecor
+          variant="fixed"
+          className={isLanding ? '' : 'hidden lg:flex'}
+        />
       )}
 
       {/* Slide-over chat history drawer */}

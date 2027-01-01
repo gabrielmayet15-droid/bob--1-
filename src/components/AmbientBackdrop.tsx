@@ -4,6 +4,12 @@ import type { BobMode } from '../types';
 interface AmbientBackdropProps {
   mode: BobMode;
   bobCentered?: boolean;
+  winterTheme?: boolean;
+  christmasTheme?: boolean;
+  easterTheme?: boolean;
+  summerTheme?: boolean;
+  halloweenTheme?: boolean;
+  showSnowfall?: boolean;
 }
 
 interface DustSpec {
@@ -17,7 +23,26 @@ interface DustSpec {
   delay: string;
 }
 
-export function AmbientBackdrop({ mode, bobCentered = true }: AmbientBackdropProps) {
+interface SnowSpec {
+  left: string;
+  size: number;
+  opacity: number;
+  sway: string;
+  duration: string;
+  delay: string;
+  blur: number;
+}
+
+export function AmbientBackdrop({
+  mode,
+  bobCentered = true,
+  winterTheme = false,
+  christmasTheme = false,
+  easterTheme = false,
+  summerTheme = false,
+  halloweenTheme = false,
+  showSnowfall = false,
+}: AmbientBackdropProps) {
   const isPro = mode === 'pro';
 
   const dust = useMemo<DustSpec[]>(
@@ -36,11 +61,89 @@ export function AmbientBackdrop({ mode, bobCentered = true }: AmbientBackdropPro
     [],
   );
 
+  const snowflakes = useMemo<SnowSpec[]>(() => {
+    const count = 38;
+    return Array.from({ length: count }, (_, i) => {
+      // Deterministic pseudo-random distribution across the viewport
+      const seed1 = ((i * 37 + 13) % 97) / 97;
+      const seed2 = ((i * 53 + 29) % 89) / 89;
+      const seed3 = ((i * 71 + 7) % 83) / 83;
+      const size = Number((2 + seed2 * 3.5).toFixed(1));
+      const opacity = Number((0.28 + seed3 * 0.48).toFixed(2));
+      const swayPx = Math.round((seed1 - 0.5) * 76);
+      const durationSec = Number((9.5 + (1 - seed2) * 8.5).toFixed(1));
+      const delaySec = Number((-seed3 * durationSec).toFixed(1));
+      return {
+        left: `${Number((2 + seed1 * 96).toFixed(1))}%`,
+        size,
+        opacity,
+        sway: `${swayPx}px`,
+        duration: `${durationSec}s`,
+        delay: `${delaySec}s`,
+        blur: size >= 4.5 ? 0.6 : 0,
+      };
+    });
+  }, []);
+
   return (
     <div
       aria-hidden="true"
       className="fixed inset-0 pointer-events-none overflow-hidden bg-black"
     >
+      {/* Subtle winter moonlit frost aura */}
+      {winterTheme && (
+        <div
+          className="absolute inset-0 transition-opacity duration-1000 ease-out"
+          style={{
+            background:
+              'radial-gradient(ellipse 85% 48% at 50% 0%, rgba(178, 216, 255, 0.11) 0%, rgba(132, 184, 248, 0.04) 45%, rgba(0, 0, 0, 0) 80%)',
+          }}
+        />
+      )}
+
+      {/* Subtle Christmas pine & candlelight corner glow (Dec 20 - Dec 31) */}
+      {christmasTheme && (
+        <div
+          className="absolute inset-0 transition-opacity duration-1000 ease-out"
+          style={{
+            background:
+              'radial-gradient(circle 420px at 8% 100%, rgba(35, 117, 81, 0.14) 0%, rgba(0, 0, 0, 0) 70%), radial-gradient(circle 420px at 92% 100%, rgba(224, 71, 46, 0.12) 0%, rgba(0, 0, 0, 0) 70%)',
+          }}
+        />
+      )}
+
+      {/* Subtle spring pastel Easter aura (April) */}
+      {easterTheme && (
+        <div
+          className="absolute inset-0 transition-opacity duration-1000 ease-out"
+          style={{
+            background:
+              'radial-gradient(circle 480px at 14% 88%, rgba(167, 243, 208, 0.09) 0%, rgba(0, 0, 0, 0) 70%), radial-gradient(circle 480px at 86% 20%, rgba(244, 182, 226, 0.10) 0%, rgba(0, 0, 0, 0) 70%), radial-gradient(circle 420px at 84% 90%, rgba(253, 224, 138, 0.08) 0%, rgba(0, 0, 0, 0) 70%)',
+          }}
+        />
+      )}
+
+      {/* Warm sunlit summer beach aura (Jun 21 - Sep 22) */}
+      {summerTheme && (
+        <div
+          className="absolute inset-0 transition-opacity duration-1000 ease-out"
+          style={{
+            background:
+              'radial-gradient(circle 520px at 82% 8%, rgba(255, 209, 107, 0.14) 0%, rgba(255, 168, 76, 0.04) 45%, rgba(0, 0, 0, 0) 74%), radial-gradient(ellipse 90% 35% at 50% 100%, rgba(56, 189, 184, 0.11) 0%, rgba(230, 184, 106, 0.06) 45%, rgba(0, 0, 0, 0) 80%)',
+          }}
+        />
+      )}
+
+      {/* Spooky Halloween twilight & jack-o'-lantern glow (Oct 20 - Nov 10) */}
+      {halloweenTheme && (
+        <div
+          className="absolute inset-0 transition-opacity duration-1000 ease-out"
+          style={{
+            background:
+              'radial-gradient(ellipse 80% 42% at 50% 0%, rgba(139, 92, 246, 0.13) 0%, rgba(88, 28, 135, 0.04) 50%, rgba(0, 0, 0, 0) 80%), radial-gradient(circle 420px at 12% 95%, rgba(249, 115, 22, 0.14) 0%, rgba(0, 0, 0, 0) 70%), radial-gradient(circle 420px at 88% 95%, rgba(249, 115, 22, 0.14) 0%, rgba(0, 0, 0, 0) 70%)',
+          }}
+        />
+      )}
       {/* Very faint warm radial glow behind Bob */}
       <div
         className="absolute inset-0 transition-all duration-1000 ease-out"
@@ -75,6 +178,36 @@ export function AmbientBackdrop({ mode, bobCentered = true }: AmbientBackdropPro
           }
         />
       ))}
+
+      {/* Gentle winter snowfall (hidden during conversations and video playback) */}
+      {winterTheme &&
+        showSnowfall &&
+        snowflakes.map((flake, i) => {
+          const isFestiveGold = christmasTheme && i % 7 === 0;
+          return (
+            <span
+              key={`snow-${i}`}
+              className="snow-particle absolute top-0 rounded-full"
+              style={
+                {
+                  left: flake.left,
+                  width: flake.size,
+                  height: flake.size,
+                  backgroundColor: isFestiveGold ? '#FFE5A3' : '#EDF6FF',
+                  boxShadow: isFestiveGold
+                    ? '0 0 7px rgba(255, 209, 107, 0.65)'
+                    : flake.size >= 4
+                      ? '0 0 6px rgba(215, 236, 255, 0.55)'
+                      : undefined,
+                  filter: flake.blur > 0 ? `blur(${flake.blur}px)` : undefined,
+                  '--snow-opacity': flake.opacity,
+                  '--snow-sway': flake.sway,
+                  animation: `snow-fall ${flake.duration} linear ${flake.delay} infinite`,
+                } as CSSProperties
+              }
+            />
+          );
+        })}
     </div>
   );
 }

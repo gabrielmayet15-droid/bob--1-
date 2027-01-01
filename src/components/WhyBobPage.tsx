@@ -3,7 +3,9 @@ import { ArrowLeft, ArrowRight, BookOpen, Film, Sparkles } from 'lucide-react';
 import type { BobMode, SiteLanguage } from '../types';
 import { getTranslations } from '../utils/i18n';
 import { Bob } from './Bob';
+import { ChristmasPresents } from './ChristmasPresents';
 import { LanguageSelector } from './LanguageSelector';
+import { SummerDecor } from './SummerDecor';
 
 interface WhyBobPageProps {
   mode: BobMode;
@@ -11,6 +13,11 @@ interface WhyBobPageProps {
   onLanguageChange: (lang: SiteLanguage) => void;
   onTalkToBob: () => void;
   scrollToTrailers?: boolean;
+  onVideoPlayingChange?: (playing: boolean) => void;
+  christmasTheme?: boolean;
+  summerTheme?: boolean;
+  easterTheme?: boolean;
+  halloweenTheme?: boolean;
 }
 
 interface VideoItem {
@@ -134,12 +141,20 @@ function SectionVisual({
   reusedBLabel,
   liveSearchUnavailableLabel,
   liveSearchUnavailableQuote,
+  christmasTheme = false,
+  summerTheme = false,
+  easterTheme = false,
+  halloweenTheme = false,
 }: {
   id: (typeof TRAILER_SECTIONS)[number]['id'];
   mode: BobMode;
   reusedBLabel: string;
   liveSearchUnavailableLabel: string;
   liveSearchUnavailableQuote: string;
+  christmasTheme?: boolean;
+  summerTheme?: boolean;
+  easterTheme?: boolean;
+  halloweenTheme?: boolean;
 }) {
   const isPro = mode === 'pro';
   const accent = isPro ? '#FFD16B' : '#E0472E';
@@ -197,7 +212,7 @@ function SectionVisual({
           BOB
         </span>
         <div className="relative flex flex-col items-center">
-          <Bob mood="idle" mode={mode} size={96} />
+          <Bob mood="idle" mode={mode} size={96} christmasTheme={christmasTheme} summerTheme={summerTheme} easterTheme={easterTheme} halloweenTheme={halloweenTheme} />
           <span
             className="mt-1 h-[1px] w-16 rounded-full"
             style={{ backgroundColor: accent, opacity: 0.65 }}
@@ -216,7 +231,7 @@ function SectionVisual({
   if (id === 'honest') {
     return (
       <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-5" aria-hidden="true">
-        <Bob mood="thinking" mode={mode} size={104} />
+        <Bob mood="thinking" mode={mode} size={104} christmasTheme={christmasTheme} summerTheme={summerTheme} easterTheme={easterTheme} halloweenTheme={halloweenTheme} />
         <div
           className="rounded-2xl bg-[#131318] px-5 py-3.5 text-left max-w-[260px]"
           style={{ boxShadow: '0 0 0 1px rgba(245,242,236,0.1)' }}
@@ -232,7 +247,7 @@ function SectionVisual({
 
   return (
     <div className="mt-8 flex items-center justify-center gap-6" aria-hidden="true">
-      <Bob mood="sleepy" mode={mode} size={96} />
+      <Bob mood="sleepy" mode={mode} size={96} christmasTheme={christmasTheme} summerTheme={summerTheme} easterTheme={easterTheme} halloweenTheme={halloweenTheme} />
       <div className="flex flex-col items-center gap-1.5">
         <svg viewBox="0 0 80 80" className="w-16 h-16 sm:w-20 sm:h-20">
           <circle
@@ -268,6 +283,11 @@ export function WhyBobPage({
   onLanguageChange,
   onTalkToBob,
   scrollToTrailers = false,
+  onVideoPlayingChange,
+  christmasTheme = false,
+  summerTheme = false,
+  easterTheme = false,
+  halloweenTheme = false,
 }: WhyBobPageProps) {
   const isPro = mode === 'pro';
   const accent = isPro ? '#FFD16B' : '#E0472E';
@@ -282,6 +302,13 @@ export function WhyBobPage({
   const [activeIndex, setActiveIndex] = useState(0);
   const [playingVideoId, setPlayingVideoId] = useState<string | null>(null);
   const [scrollSpeed, setScrollSpeed] = useState(1);
+
+  useEffect(() => {
+    onVideoPlayingChange?.(playingVideoId !== null);
+    return () => {
+      onVideoPlayingChange?.(false);
+    };
+  }, [playingVideoId, onVideoPlayingChange]);
 
   const reducedMotion = useMemo(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return false;
@@ -465,7 +492,7 @@ export function WhyBobPage({
 
       {/* Opening trailer hero */}
       <section className="min-h-[62vh] flex flex-col items-center justify-center px-6 py-12 text-center">
-        <Bob mood="happy" mode={mode} size={136} className="mb-6" />
+        <Bob mood="happy" mode={mode} size={136} className="mb-6" christmasTheme={christmasTheme} summerTheme={summerTheme} easterTheme={easterTheme} halloweenTheme={halloweenTheme} />
         <p className="text-xs tracking-[0.22em] text-[#8C8C92] mb-4">
           {t.featurePresentation}
         </p>
@@ -594,6 +621,10 @@ export function WhyBobPage({
               reusedBLabel={t.reusedBLabel}
               liveSearchUnavailableLabel={t.liveSearchUnavailableLabel}
               liveSearchUnavailableQuote={t.liveSearchUnavailableQuote}
+              christmasTheme={christmasTheme}
+              summerTheme={summerTheme}
+              easterTheme={easterTheme}
+              halloweenTheme={halloweenTheme}
             />
           </section>
         ))}
@@ -704,6 +735,9 @@ export function WhyBobPage({
           {disclaimer}
         </footer>
       </section>
+
+      {christmasTheme && <ChristmasPresents variant="inline" />}
+      {summerTheme && <SummerDecor variant="inline" />}
     </div>
   );
 }

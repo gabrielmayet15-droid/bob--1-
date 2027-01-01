@@ -58,6 +58,8 @@ interface ComposerProps {
   isStreaming: boolean;
   isLanding?: boolean;
   autoFocus?: boolean;
+  winterTheme?: boolean;
+  summerTheme?: boolean;
   onChange: (val: string) => void;
   onAddAttachments: (files: ChatAttachment[]) => void;
   onRemoveAttachment: (id: string) => void;
@@ -75,6 +77,8 @@ export function Composer({
   isStreaming,
   isLanding = false,
   autoFocus = false,
+  winterTheme = false,
+  summerTheme = false,
   onChange,
   onAddAttachments,
   onRemoveAttachment,
@@ -175,7 +179,7 @@ export function Composer({
       }}
       onDragLeave={() => setDragging(false)}
       onDrop={handleDrop}
-      className={`w-full rounded-[28px] bg-[#16161B] transition-[box-shadow,background-color] duration-200 ${
+      className={`relative w-full rounded-[28px] bg-[#16161B] transition-[box-shadow,background-color] duration-200 ${
         isLanding ? 'px-3.5 py-3' : 'px-3 py-2.5'
       }`}
       style={{
@@ -190,6 +194,61 @@ export function Composer({
               : '0 0 0 1px rgba(245,242,236,0.12), 0 14px 40px rgba(0,0,0,0.48)',
       }}
     >
+      {/* Winter snowdrift resting on top of the chat input bar */}
+      {winterTheme && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute -top-[9px] left-[22px] right-[22px] h-[15px] z-10 overflow-visible"
+        >
+          <svg
+            viewBox="0 0 600 18"
+            preserveAspectRatio="none"
+            className="w-full h-full drop-shadow-[0_2px_3px_rgba(0,0,0,0.45)]"
+          >
+            <defs>
+              <linearGradient id="bob-composer-snow" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#FFFFFF" />
+                <stop offset="68%" stopColor="#EDF5FF" />
+                <stop offset="100%" stopColor="#CFE2FA" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M2,11 C22,5 48,11 78,8 C108,5 128,2 158,6 C188,10 214,3 248,5 C282,7 306,11 338,7 C370,3 398,2 430,7 C462,12 490,4 522,7 C550,9 576,5 598,11 C594,13 582,13 564,13 C544,13 534,16 516,13 C498,10 478,14 456,12 C434,10 412,15 390,12 C368,9 348,14 326,12 C304,10 282,15 260,12 C238,9 216,14 194,12 C172,10 150,15 128,12 C106,9 84,14 62,12 C40,10 18,14 2,11 Z"
+              fill="url(#bob-composer-snow)"
+            />
+          </svg>
+        </div>
+      )}
+
+      {/* Summer beach sand resting on top of the chat input bar */}
+      {summerTheme && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute -top-[8px] left-[22px] right-[22px] h-[14px] z-10 overflow-visible"
+        >
+          <svg
+            viewBox="0 0 600 18"
+            preserveAspectRatio="none"
+            className="w-full h-full drop-shadow-[0_2px_3px_rgba(0,0,0,0.45)]"
+          >
+            <defs>
+              <linearGradient id="bob-composer-sand" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#FCE1A6" />
+                <stop offset="65%" stopColor="#E6B86A" />
+                <stop offset="100%" stopColor="#C48F3E" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M2,11 C28,6 54,10 86,7 C118,4 148,2 182,6 C216,10 246,4 282,5 C318,6 346,10 382,6 C418,2 448,4 484,7 C520,10 556,6 598,11 C590,13 568,14 542,13 C512,12 486,15 456,12 C426,9 396,14 366,12 C336,10 306,15 276,12 C246,9 216,14 186,12 C156,10 126,15 96,12 C66,9 36,14 2,11 Z"
+              fill="url(#bob-composer-sand)"
+            />
+            <circle cx="142" cy="7" r="1.4" fill="#FFF3D1" opacity="0.7" />
+            <circle cx="315" cy="8" r="1.2" fill="#A67229" opacity="0.45" />
+            <circle cx="472" cy="8" r="1.5" fill="#FFF3D1" opacity="0.7" />
+          </svg>
+        </div>
+      )}
+
       {/* Attached file chips */}
       {attachments.length > 0 && (
         <div className="flex flex-wrap gap-2 px-2 pb-2.5">

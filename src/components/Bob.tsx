@@ -17,6 +17,14 @@ interface BobProps {
   onLand?: () => void;
   /** Optional className on root wrapper */
   className?: string;
+  /** Renders Bob wearing a festive Santa hat */
+  christmasTheme?: boolean;
+  /** Renders Bob relaxing on a beach deckchair */
+  summerTheme?: boolean;
+  /** Renders Bob wearing bunny ears for Easter */
+  easterTheme?: boolean;
+  /** Renders Bob trying to get out of a carved pumpkin */
+  halloweenTheme?: boolean;
 }
 
 const SPHERE_RADIUS = 68;
@@ -57,6 +65,10 @@ export function Bob({
   ingestBurst = 0,
   onLand,
   className = '',
+  christmasTheme = false,
+  summerTheme = false,
+  easterTheme = false,
+  halloweenTheme = false,
 }: BobProps) {
   const uid = useId().replace(/:/g, '');
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -260,6 +272,8 @@ export function Bob({
   const eyeGlowId = `bob-eglow-${uid}`;
   const sphereClipId = `bob-clip-${uid}`;
   const lensGradId = `bob-lens-${uid}`;
+  const hatGradId = `bob-hat-${uid}`;
+  const hatTrimGradId = `bob-hat-trim-${uid}`;
 
   // Glasses spring positioning inside viewBox
   const glassesOffsetX = eyeOffset.x * 0.45;
@@ -430,17 +444,98 @@ export function Bob({
                 </feMerge>
               </filter>
 
-              {/* Subtle tint for Pro lenses */}
+              {/* Subtle tint for Pro lenses (darker sun-tint in summer) */}
               <linearGradient id={lensGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#FFE094" stopOpacity="0.16" />
-                <stop offset="50%" stopColor="#FFD16B" stopOpacity="0.02" />
-                <stop offset="100%" stopColor="#FFD16B" stopOpacity="0.08" />
+                <stop offset="0%" stopColor={summerTheme ? '#181822' : '#FFE094'} stopOpacity={summerTheme ? '0.82' : '0.16'} />
+                <stop offset="50%" stopColor={summerTheme ? '#0B0B10' : '#FFD16B'} stopOpacity={summerTheme ? '0.78' : '0.02'} />
+                <stop offset="100%" stopColor={summerTheme ? '#1E1A12' : '#FFD16B'} stopOpacity={summerTheme ? '0.86' : '0.08'} />
               </linearGradient>
 
               <clipPath id={sphereClipId}>
                 <circle cx={SPHERE_CENTER} cy={SPHERE_CENTER} r={SPHERE_RADIUS} />
               </clipPath>
+
+              {/* Christmas Santa hat gradients */}
+              <linearGradient id={hatGradId} x1="15%" y1="10%" x2="85%" y2="95%">
+                <stop offset="0%" stopColor="#FF5B45" />
+                <stop offset="52%" stopColor="#D42C22" />
+                <stop offset="100%" stopColor="#7C1119" />
+              </linearGradient>
+              <linearGradient id={hatTrimGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#FFFFFF" />
+                <stop offset="65%" stopColor="#EEF5FF" />
+                <stop offset="100%" stopColor="#C8D9EE" />
+              </linearGradient>
             </defs>
+
+            {/* Beach deckchair behind/under Bob (Summer) */}
+            {summerTheme && (
+              <g
+                style={{
+                  opacity: bodyVisibleIntro ? 1 : 0,
+                  transition: 'opacity 620ms cubic-bezier(0.16, 1, 0.3, 1)',
+                }}
+              >
+                {/* Wooden backrest frame & legs */}
+                <line x1="48" y1="36" x2="36" y2="178" stroke="#B67A44" strokeWidth="6.5" strokeLinecap="round" />
+                <line x1="152" y1="36" x2="164" y2="178" stroke="#B67A44" strokeWidth="6.5" strokeLinecap="round" />
+                <line x1="38" y1="138" x2="160" y2="180" stroke="#966131" strokeWidth="5.5" strokeLinecap="round" />
+                <line x1="162" y1="138" x2="40" y2="180" stroke="#966131" strokeWidth="5.5" strokeLinecap="round" />
+
+                {/* Striped canvas sling behind Bob */}
+                <path
+                  d="M 50 44 L 150 44 L 156 146 Q 100 162 44 146 Z"
+                  fill="#2AB7CA"
+                />
+                <path d="M 67 44 L 83 44 L 85 152 L 66 150 Z" fill="#FFF7EB" opacity="0.92" />
+                <path d="M 100 44 L 116 44 L 116 154 L 100 154 Z" fill="#FFF7EB" opacity="0.92" />
+                <path d="M 133 44 L 146 44 L 151 147 L 134 150 Z" fill="#FFF7EB" opacity="0.92" />
+
+                {/* Wooden armrests */}
+                <rect x="26" y="128" width="38" height="7" rx="3.5" fill="#C9894E" />
+                <rect x="136" y="128" width="38" height="7" rx="3.5" fill="#C9894E" />
+              </g>
+            )}
+
+              {/* Halloween pumpkin back rim & propped lid (behind Bob) */}
+              {halloweenTheme && (
+                <g
+                  style={{
+                    opacity: bodyVisibleIntro ? 1 : 0,
+                    transition: 'opacity 620ms cubic-bezier(0.16, 1, 0.3, 1)',
+                  }}
+                >
+                  {/* Propped-open pumpkin lid off to the right */}
+                  <g transform="translate(148, 92) rotate(28)">
+                    <path d="M-20 8 Q0 -6 20 8 Q0 14 -20 8 Z" fill="#C2410C" />
+                    <path d="M-4 -2 C-3 -12 3 -14 6 -16 L9 -11 C5 -9 3 -5 3 1 Z" fill="#4D7C0F" />
+                  </g>
+                  {/* Dark hollow interior behind Bob */}
+                  <ellipse cx="100" cy="124" rx="54" ry="15" fill="#230C04" />
+                </g>
+              )}
+
+              {/* Easter bunny ears */}
+            {easterTheme && (
+              <g
+                style={{
+                  opacity: bodyVisibleIntro ? 1 : 0,
+                  transition: 'opacity 620ms cubic-bezier(0.16, 1, 0.3, 1)',
+                }}
+              >
+                {/* Left bunny ear */}
+                <g transform="translate(76, 22) rotate(-14)">
+                  <ellipse cx="0" cy="-14" rx="10.5" ry="26" fill="#FFFDF9" />
+                  <ellipse cx="0.5" cy="-13" rx="5.5" ry="18" fill="#F9B8D0" />
+                </g>
+
+                {/* Right bunny ear (slight playful droop at the tip) */}
+                <g transform="translate(124, 22) rotate(14)">
+                  <ellipse cx="0" cy="-14" rx="10.5" ry="26" fill="#FFFDF9" />
+                  <ellipse cx="-0.5" cy="-13" rx="5.5" ry="18" fill="#F9B8D0" />
+                </g>
+              </g>
+            )}
 
             {/* Sphere body + rim + highlight (fades in after eyes during intro) */}
             <g
@@ -560,6 +655,80 @@ export function Bob({
               )}
             </g>
 
+            {/* Summer sunglasses for regular Bob */}
+            {summerTheme && !isPro && (
+              <g
+                style={{
+                  transform: `translate(${glassesOffsetX}px, ${glassesOffsetY}px)`,
+                  opacity: bodyVisibleIntro ? 1 : 0,
+                  transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease',
+                }}
+              >
+                {/* Left dark lens */}
+                <rect
+                  x={LEFT_EYE_X - 22}
+                  y={EYE_CENTER_Y - 14.5}
+                  width="38"
+                  height="28"
+                  rx="11"
+                  fill="#12141C"
+                  fillOpacity="0.88"
+                  stroke="#2A2B36"
+                  strokeWidth="2.4"
+                />
+                {/* Right dark lens */}
+                <rect
+                  x={RIGHT_EYE_X - 16}
+                  y={EYE_CENTER_Y - 14.5}
+                  width="38"
+                  height="28"
+                  rx="11"
+                  fill="#12141C"
+                  fillOpacity="0.88"
+                  stroke="#2A2B36"
+                  strokeWidth="2.4"
+                />
+                {/* Bridge & brow bar */}
+                <path
+                  d={`M ${LEFT_EYE_X + 16} ${EYE_CENTER_Y - 4} Q 100 ${EYE_CENTER_Y - 7} ${RIGHT_EYE_X - 16} ${EYE_CENTER_Y - 4}`}
+                  fill="none"
+                  stroke="#2A2B36"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                />
+                {/* Temple arms */}
+                <line
+                  x1={LEFT_EYE_X - 22}
+                  y1={EYE_CENTER_Y - 6}
+                  x2={LEFT_EYE_X - 33}
+                  y2={EYE_CENTER_Y - 9}
+                  stroke="#2A2B36"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                />
+                <line
+                  x1={RIGHT_EYE_X + 22}
+                  y1={EYE_CENTER_Y - 6}
+                  x2={RIGHT_EYE_X + 33}
+                  y2={EYE_CENTER_Y - 9}
+                  stroke="#2A2B36"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                />
+                {/* Crisp sunlight reflection glint */}
+                <path
+                  d={`M ${LEFT_EYE_X - 14} ${EYE_CENTER_Y - 8} L ${LEFT_EYE_X - 4} ${EYE_CENTER_Y - 8} L ${LEFT_EYE_X - 11} ${EYE_CENTER_Y + 4} L ${LEFT_EYE_X - 18} ${EYE_CENTER_Y + 4} Z`}
+                  fill="#FFF7EB"
+                  opacity="0.22"
+                />
+                <path
+                  d={`M ${RIGHT_EYE_X - 8} ${EYE_CENTER_Y - 8} L ${RIGHT_EYE_X + 2} ${EYE_CENTER_Y - 8} L ${RIGHT_EYE_X - 5} ${EYE_CENTER_Y + 4} L ${RIGHT_EYE_X - 12} ${EYE_CENTER_Y + 4} Z`}
+                  fill="#FFF7EB"
+                  opacity="0.22"
+                />
+              </g>
+            )}
+
             {/* Round gold glasses for Bob Pro */}
             {isPro && (
               <g
@@ -634,6 +803,129 @@ export function Bob({
                   strokeWidth="1.5"
                   strokeLinecap="round"
                   opacity="0.52"
+                />
+              </g>
+            )}
+
+            {/* Festive Santa hat (Dec 20 - Jan 1) */}
+            {christmasTheme && (
+              <g
+                style={{
+                  opacity: bodyVisibleIntro ? 1 : 0,
+                  transition: 'opacity 620ms cubic-bezier(0.16, 1, 0.3, 1)',
+                }}
+              >
+                {/* Soft contact shadow on Bob's forehead */}
+                <path
+                  d="M 58 47 Q 100 32 142 44"
+                  fill="none"
+                  stroke="#000000"
+                  strokeOpacity="0.28"
+                  strokeWidth="6"
+                  strokeLinecap="round"
+                />
+
+                {/* Red felt cone + drooping tail */}
+                <path
+                  d="M 60 43 C 64 10 86 -10 112 -8 C 132 -6 144 6 149 20 C 141 21 135 20 131 15 C 127 25 133 34 139 40 Q 100 28 60 43 Z"
+                  fill={`url(#${hatGradId})`}
+                />
+
+                {/* Subtle highlight along left side of hat */}
+                <path
+                  d="M 70 32 C 74 12 88 -1 106 -3"
+                  fill="none"
+                  stroke="#FF9C8A"
+                  strokeOpacity="0.45"
+                  strokeWidth="3.2"
+                  strokeLinecap="round"
+                />
+
+                {/* Fluffy white fur brim */}
+                <path
+                  d="M 55 44 C 55 37 64 34 76 34 C 88 30 112 29 124 33 C 136 33 144 36 144 43 C 144 49 136 51 124 49 C 108 45 92 45 76 49 C 64 51 55 50 55 44 Z"
+                  fill={`url(#${hatTrimGradId})`}
+                />
+
+                {/* Fluffy white pom-pom at the tip */}
+                <circle cx="149" cy="21" r="8.5" fill={`url(#${hatTrimGradId})`} />
+              </g>
+            )}
+
+            {/* Halloween pumpkin front shell + Bob's hands gripping the rim to climb out */}
+            {halloweenTheme && (
+              <g
+                style={{
+                  opacity: bodyVisibleIntro ? 1 : 0,
+                  transition: 'opacity 620ms cubic-bezier(0.16, 1, 0.3, 1)',
+                }}
+              >
+                {/* Main pumpkin body covering Bob's lower half */}
+                <path
+                  d="M 46 122 C 26 132 22 174 44 192 C 62 200 138 200 156 192 C 178 174 174 132 154 122 Q 100 136 46 122 Z"
+                  fill="#EA580C"
+                />
+                {/* Pumpkin ribs */}
+                <path
+                  d="M 64 127 C 52 146 52 178 66 195"
+                  fill="none"
+                  stroke="#9A3412"
+                  strokeOpacity="0.45"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M 100 132 L 100 197"
+                  fill="none"
+                  stroke="#9A3412"
+                  strokeOpacity="0.38"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M 136 127 C 148 146 148 178 134 195"
+                  fill="none"
+                  stroke="#9A3412"
+                  strokeOpacity="0.45"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                />
+                {/* Warm carved mouth glow on the pumpkin front */}
+                <path
+                  d="M 72 162 Q 100 176 128 162 L 122 175 L 112 170 L 104 178 L 96 178 L 88 170 L 78 175 Z"
+                  fill="#FBBF24"
+                  opacity="0.9"
+                />
+                {/* Top rim highlight */}
+                <path
+                  d="M 46 122 Q 100 136 154 122"
+                  fill="none"
+                  stroke="#FB923C"
+                  strokeWidth="3.2"
+                  strokeLinecap="round"
+                />
+                {/* Bob's little hands gripping the pumpkin rim to pull himself out */}
+                <ellipse
+                  cx="62"
+                  cy="124"
+                  rx="8.5"
+                  ry="6"
+                  transform="rotate(-10 62 124)"
+                  fill={isPro ? '#2B2B35' : '#E0472E'}
+                  stroke={isPro ? '#FFD16B' : '#FF9ECC'}
+                  strokeOpacity="0.4"
+                  strokeWidth="1.2"
+                />
+                <ellipse
+                  cx="138"
+                  cy="124"
+                  rx="8.5"
+                  ry="6"
+                  transform="rotate(10 138 124)"
+                  fill={isPro ? '#2B2B35' : '#E0472E'}
+                  stroke={isPro ? '#FFD16B' : '#FF9ECC'}
+                  strokeOpacity="0.4"
+                  strokeWidth="1.2"
                 />
               </g>
             )}

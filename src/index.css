@@ -25,6 +25,22 @@
   --bob-rim-glow: rgba(255, 209, 107, 0.3);
 }
 
+[data-season="winter"] {
+  --bob-border: rgba(210, 232, 255, 0.16);
+}
+
+[data-season="easter"] {
+  --bob-border: rgba(244, 206, 235, 0.18);
+}
+
+[data-season="summer"] {
+  --bob-border: rgba(255, 214, 140, 0.18);
+}
+
+[data-season="halloween"] {
+  --bob-border: rgba(255, 132, 43, 0.22);
+}
+
 html,
 body,
 #root {
@@ -211,6 +227,77 @@ body,
   }
 }
 
+@keyframes snow-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0px, -12vh, 0px);
+  }
+  8% {
+    opacity: var(--snow-opacity, 0.65);
+  }
+  50% {
+    transform: translate3d(var(--snow-sway, 24px), 50vh, 0px);
+  }
+  90% {
+    opacity: var(--snow-opacity, 0.65);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--snow-sway, 24px) * -0.45), 112vh, 0px);
+  }
+}
+
+@keyframes easter-bunny-roam {
+  0% {
+    transform: translate3d(-80px, 0, 0);
+  }
+  100% {
+    transform: translate3d(calc(100vw + 80px), 0, 0);
+  }
+}
+
+@keyframes easter-bunny-hop {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1.06, 0.94) rotate(0deg);
+  }
+  20% {
+    transform: translate3d(0, -18px, 0) scale(0.95, 1.07) rotate(-4deg);
+  }
+  45% {
+    transform: translate3d(0, -24px, 0) scale(0.97, 1.04) rotate(2deg);
+  }
+  75% {
+    transform: translate3d(0, 0, 0) scale(1.08, 0.92) rotate(0deg);
+  }
+}
+
+@keyframes easter-egg-bob {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(var(--egg-rot, 0deg));
+  }
+  50% {
+    transform: translate3d(0, -5px, 0) rotate(calc(var(--egg-rot, 0deg) + 4deg));
+  }
+}
+
+@keyframes summer-ball-bounce {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(14px, -22px, 0) rotate(45deg);
+  }
+}
+
+@keyframes halloween-pumpkin-bob {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(var(--pumpkin-rot, 0deg));
+  }
+  50% {
+    transform: translate3d(0, -4px, 0) rotate(calc(var(--pumpkin-rot, 0deg) + 3deg));
+  }
+}
+
 @keyframes trailer-light-sweep {
   0% {
     background-position: -180% 0;
@@ -315,7 +402,19 @@ body,
     transform: none !important;
   }
 
-  .dust-particle {
+  .dust-particle,
+  .snow-particle,
+  .easter-bunny-roam,
+  .easter-bunny-hop,
+  .easter-egg,
+  .summer-ball-bounce,
+  .halloween-pumpkin {
+    animation: none !important;
+  }
+
+  .dust-particle,
+  .snow-particle,
+  .easter-bunny-roam {
     display: none !important;
   }
 

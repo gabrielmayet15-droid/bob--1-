@@ -4,7 +4,12 @@ import {
   computeEyeTargetOffset,
   deriveChatTitle,
   formatFileSize,
+  isChristmasSeason,
+  isEasterSeason,
+  isHalloweenSeason,
   isSleepyAfterIdle,
+  isSummerSeason,
+  isWinterSeason,
   safeParseSessions,
   sanitizeExternalUrl,
   WHY_BOB_REASONS,
@@ -74,4 +79,50 @@ test('formatFileSize and sanitizeExternalUrl handle edge cases', () => {
 test('WHY_BOB_REASONS contains exactly 40 reasons ending with IT\'S JUST BOB', () => {
   assert.equal(WHY_BOB_REASONS.length, 40);
   assert.equal(WHY_BOB_REASONS[39], "IT'S JUST BOB");
+});
+
+test('isWinterSeason is active from December 1 through January 20 inclusive', () => {
+  assert.equal(isWinterSeason(new Date(2026, 10, 30, 23, 59)), false); // Nov 30
+  assert.equal(isWinterSeason(new Date(2026, 11, 1, 0, 0)), true); // Dec 1
+  assert.equal(isWinterSeason(new Date(2026, 11, 25, 12, 0)), true); // Dec 25
+  assert.equal(isWinterSeason(new Date(2026, 11, 31, 23, 59)), true); // Dec 31
+  assert.equal(isWinterSeason(new Date(2027, 0, 1, 12, 0)), true); // Jan 1
+  assert.equal(isWinterSeason(new Date(2027, 0, 20, 23, 59)), true); // Jan 20
+  assert.equal(isWinterSeason(new Date(2027, 0, 21, 0, 0)), false); // Jan 21
+  assert.equal(isWinterSeason(new Date(2027, 6, 15, 12, 0)), false); // Jul 15
+});
+
+test('isChristmasSeason is active from December 20 through December 31 inclusive', () => {
+  assert.equal(isChristmasSeason(new Date(2026, 11, 19, 23, 59)), false); // Dec 19
+  assert.equal(isChristmasSeason(new Date(2026, 11, 20, 0, 0)), true); // Dec 20
+  assert.equal(isChristmasSeason(new Date(2026, 11, 25, 12, 0)), true); // Dec 25
+  assert.equal(isChristmasSeason(new Date(2026, 11, 31, 23, 59)), true); // Dec 31
+  assert.equal(isChristmasSeason(new Date(2027, 0, 1, 12, 0)), false); // Jan 1
+  assert.equal(isChristmasSeason(new Date(2027, 0, 15, 12, 0)), false); // Jan 15
+});
+
+test('isEasterSeason is active throughout April', () => {
+  assert.equal(isEasterSeason(new Date(2027, 2, 31, 23, 59)), false); // Mar 31
+  assert.equal(isEasterSeason(new Date(2027, 3, 1, 0, 0)), true); // Apr 1
+  assert.equal(isEasterSeason(new Date(2027, 3, 15, 12, 0)), true); // Apr 15
+  assert.equal(isEasterSeason(new Date(2027, 3, 30, 23, 59)), true); // Apr 30
+  assert.equal(isEasterSeason(new Date(2027, 4, 1, 0, 0)), false); // May 1
+});
+
+test('isSummerSeason is active from June 21 through September 22 inclusive', () => {
+  assert.equal(isSummerSeason(new Date(2027, 5, 20, 23, 59)), false); // Jun 20
+  assert.equal(isSummerSeason(new Date(2027, 5, 21, 0, 0)), true); // Jun 21
+  assert.equal(isSummerSeason(new Date(2027, 6, 15, 12, 0)), true); // Jul 15
+  assert.equal(isSummerSeason(new Date(2027, 7, 10, 12, 0)), true); // Aug 10
+  assert.equal(isSummerSeason(new Date(2027, 8, 22, 23, 59)), true); // Sep 22
+  assert.equal(isSummerSeason(new Date(2027, 8, 23, 0, 0)), false); // Sep 23
+});
+
+test('isHalloweenSeason is active from October 20 through November 10 inclusive', () => {
+  assert.equal(isHalloweenSeason(new Date(2027, 9, 19, 23, 59)), false); // Oct 19
+  assert.equal(isHalloweenSeason(new Date(2027, 9, 20, 0, 0)), true); // Oct 20
+  assert.equal(isHalloweenSeason(new Date(2027, 9, 31, 18, 0)), true); // Oct 31
+  assert.equal(isHalloweenSeason(new Date(2027, 10, 1, 12, 0)), true); // Nov 1
+  assert.equal(isHalloweenSeason(new Date(2027, 10, 10, 23, 59)), true); // Nov 10
+  assert.equal(isHalloweenSeason(new Date(2027, 10, 11, 0, 0)), false); // Nov 11
 });

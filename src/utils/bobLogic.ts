@@ -2,6 +2,54 @@ import type { ChatMessage, ChatSession } from '../types';
 
 export const SLEEPY_IDLE_MS = 2 * 60 * 1000; // 2 minutes
 
+/**
+ * Returns true between December 1 and January 20 (inclusive, local calendar).
+ */
+export function isWinterSeason(date: Date = new Date()): boolean {
+  const month = date.getMonth(); // 0 = Jan, 11 = Dec
+  const day = date.getDate();
+  return (month === 11 && day >= 1) || (month === 0 && day <= 20);
+}
+
+/**
+ * Returns true between December 20 and December 31 (inclusive, local calendar).
+ */
+export function isChristmasSeason(date: Date = new Date()): boolean {
+  const month = date.getMonth(); // 0 = Jan, 11 = Dec
+  const day = date.getDate();
+  return month === 11 && day >= 20;
+}
+
+/**
+ * Returns true throughout the month of April (local calendar).
+ */
+export function isEasterSeason(date: Date = new Date()): boolean {
+  return date.getMonth() === 3; // 0 = Jan, 3 = Apr
+}
+
+/**
+ * Returns true during summer: June 21 through September 22 (inclusive, local calendar).
+ */
+export function isSummerSeason(date: Date = new Date()): boolean {
+  const month = date.getMonth(); // 5 = Jun, 6 = Jul, 7 = Aug, 8 = Sep
+  const day = date.getDate();
+  return (
+    (month === 5 && day >= 21) ||
+    month === 6 ||
+    month === 7 ||
+    (month === 8 && day <= 22)
+  );
+}
+
+/**
+ * Returns true between October 20 and November 10 (inclusive, local calendar).
+ */
+export function isHalloweenSeason(date: Date = new Date()): boolean {
+  const month = date.getMonth(); // 9 = Oct, 10 = Nov
+  const day = date.getDate();
+  return (month === 9 && day >= 20) || (month === 10 && day <= 10);
+}
+
 export interface Point {
   x: number;
   y: number;
