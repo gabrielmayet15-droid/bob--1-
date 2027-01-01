@@ -4,11 +4,11 @@ import type { BobMode, ChatAttachment, SiteLanguage } from '../types';
 import { createId, formatFileSize } from '../utils/bobLogic';
 import { getTranslations } from '../utils/i18n';
 
-const ACCEPTED_FILE_TYPES =
-  'image/png,image/jpeg,image/webp,image/gif,application/pdf,.txt,.md,.csv,.json,.html,.css,.js,.ts,.xml';
-
-const MAX_FILES = 3;
-const MAX_BYTES_PER_FILE = 6 * 1024 * 1024;
+const MAX_FILES = 10;
+const MAX_BYTES_PER_FILE = 5 * 1024 * 1024 * 1024; // 5 GB
+const MAX_TOTAL_BYTES = 5 * 1024 * 1024 * 1024; // 5 GB total per message
+const INLINE_MAX_BYTES = 4 * 1024 * 1024; // 4 MB inline threshold
+const DEFAULT_CHUNK_BYTES = 8 * 1024 * 1024; // 8 MB chunks
 
 const TEXT_EXTENSIONS = new Set(['txt', 'md', 'csv', 'json', 'html', 'css', 'js', 'ts', 'tsx', 'jsx', 'xml', 'py']);
 
@@ -34,7 +34,59 @@ function inferMimeType(file: File): string {
   if (ext === 'jpg' || ext === 'jpeg') return 'image/jpeg';
   if (ext === 'webp') return 'image/webp';
   if (ext === 'gif') return 'image/gif';
-  return '';
+  return 'application/octet-stream';
+}
+
+async function uploadLargeFileInChunks(
+  file: File,
+  mimeType: string,
+  onProgress: (percent: number) => void,
+): Promise<string> {
+  const initRes = await fetch('/api/uploads/init', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: file.name,
+      mimeType,
+      size: file.size,
+    }),
+  });
+  if (!initRes.ok) {
+    const errBody = (await initRes.json().catch(() => ({}))) as { error?: string };
+    throw new Error(errBody.error || 'Could not start file upload.');
+  }
+  const { uploadId, chunkSize } = (await initRes.json()) as {
+    uploadId: string;
+    chunkSize?: number;
+  };
+  const step = chunkSize && chunkSize > 0 ? chunkSize : DEFAULT_CHUNK_BYTES;
+
+  let offset = 0;
+  while (offset < file.size) {
+    const end = Math.min(offset + step, file.size);
+    const slice = file.slice(offset, end);
+    const chunkRes = await fetch(`/api/uploads/${encodeURIComponent(uploadId)}/chunk?offset=${offset}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: slice,
+    });
+    if (!chunkRes.ok) {
+      const errBody = (await chunkRes.json().catch(() => ({}))) as { error?: string };
+      throw new Error(errBody.error || 'Chunk upload failed.');
+    }
+    offset = end;
+    onProgress(Math.min(99, Math.round((offset / file.size) * 100)));
+  }
+
+  const completeRes = await fetch(`/api/uploads/${encodeURIComponent(uploadId)}/complete`, {
+    method: 'POST',
+  });
+  if (!completeRes.ok) {
+    const errBody = (await completeRes.json().catch(() => ({}))) as { error?: string };
+    throw new Error(errBody.error || 'Could not finalize upload.');
+  }
+  onProgress(100);
+  return uploadId;
 }
 
 function readFileAsBase64(file: File): Promise<string> {
@@ -93,6 +145,9 @@ export function Composer({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [uploadingFiles, setUploadingFiles] = useState<
+    Array<{ id: string; name: string; size: number; progress: number }>
+  >([]);
 
   useEffect(() => {
     if (autoFocus && textareaRef.current) {
@@ -110,42 +165,70 @@ export function Composer({
 
   const handleFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
-    const remaining = MAX_FILES - attachments.length;
+    const remaining = MAX_FILES - attachments.length - uploadingFiles.length;
     if (remaining <= 0) {
       onFileError(t.maxFilesError(MAX_FILES));
       return;
     }
 
     const picked = Array.from(fileList).slice(0, remaining);
-    const loaded: ChatAttachment[] = [];
+    let runningTotalBytes =
+      attachments.reduce((sum, a) => sum + a.size, 0) +
+      uploadingFiles.reduce((sum, u) => sum + u.size, 0);
 
     for (const file of picked) {
       const mimeType = inferMimeType(file);
-      if (!mimeType) {
-        onFileError(t.unsupportedFileError(file.name));
-        continue;
-      }
-      if (file.size > MAX_BYTES_PER_FILE) {
+      if (file.size > MAX_BYTES_PER_FILE || runningTotalBytes + file.size > MAX_TOTAL_BYTES) {
         onFileError(t.fileTooLargeError(file.name));
         continue;
       }
-      try {
-        const data = await readFileAsBase64(file);
-        loaded.push({
-          id: createId('att'),
-          name: file.name,
-          mimeType,
-          size: file.size,
-          data,
-          previewUrl: mimeType.startsWith('image/') ? `data:${mimeType};base64,${data}` : undefined,
-        });
-      } catch {
-        onFileError(t.fileReadError(file.name));
-      }
-    }
+      runningTotalBytes += file.size;
 
-    if (loaded.length > 0) {
-      onAddAttachments(loaded);
+      if (file.size <= INLINE_MAX_BYTES) {
+        try {
+          const data = await readFileAsBase64(file);
+          onAddAttachments([
+            {
+              id: createId('att'),
+              name: file.name,
+              mimeType,
+              size: file.size,
+              data,
+              previewUrl: mimeType.startsWith('image/')
+                ? `data:${mimeType};base64,${data}`
+                : undefined,
+            },
+          ]);
+        } catch {
+          onFileError(t.fileReadError(file.name));
+        }
+      } else {
+        const tempId = createId('att');
+        setUploadingFiles((prev) => [
+          ...prev,
+          { id: tempId, name: file.name, size: file.size, progress: 0 },
+        ]);
+        try {
+          const uploadId = await uploadLargeFileInChunks(file, mimeType, (progress) => {
+            setUploadingFiles((prev) =>
+              prev.map((u) => (u.id === tempId ? { ...u, progress } : u)),
+            );
+          });
+          onAddAttachments([
+            {
+              id: tempId,
+              name: file.name,
+              mimeType,
+              size: file.size,
+              uploadId,
+            },
+          ]);
+        } catch {
+          onFileError(t.fileReadError(file.name));
+        } finally {
+          setUploadingFiles((prev) => prev.filter((u) => u.id !== tempId));
+        }
+      }
     }
   };
 
@@ -163,13 +246,14 @@ export function Composer({
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      if (!isStreaming && (value.trim() || attachments.length > 0)) {
+      if (!isStreaming && uploadingFiles.length === 0 && (value.trim() || attachments.length > 0)) {
         onSubmit();
       }
     }
   };
 
-  const canSend = !isStreaming && (value.trim().length > 0 || attachments.length > 0);
+  const canSend =
+    !isStreaming && uploadingFiles.length === 0 && (value.trim().length > 0 || attachments.length > 0);
 
   return (
     <div
@@ -250,8 +334,20 @@ export function Composer({
       )}
 
       {/* Attached file chips */}
-      {attachments.length > 0 && (
+      {(attachments.length > 0 || uploadingFiles.length > 0) && (
         <div className="flex flex-wrap gap-2 px-2 pb-2.5">
+          {uploadingFiles.map((up) => (
+            <div
+              key={up.id}
+              className="inline-flex items-center gap-2 rounded-2xl bg-[#24242C] px-2.5 py-1.5 text-xs text-[#F5F2EC] max-w-full opacity-85"
+            >
+              <FileText className="w-4 h-4 text-[#8C8C92] shrink-0 animate-pulse" />
+              <span className="truncate max-w-[160px]">{up.name}</span>
+              <span className="text-[#8C8C92] shrink-0 tabular-nums">
+                {formatFileSize(up.size)} · {up.progress}%
+              </span>
+            </div>
+          ))}
           {attachments.map((att) => (
             <div
               key={att.id}
@@ -288,7 +384,6 @@ export function Composer({
           ref={fileInputRef}
           type="file"
           multiple
-          accept={ACCEPTED_FILE_TYPES}
           onChange={handleFileChange}
           className="hidden"
           aria-hidden="true"

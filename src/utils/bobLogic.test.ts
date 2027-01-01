@@ -72,6 +72,7 @@ test('formatFileSize and sanitizeExternalUrl handle edge cases', () => {
   assert.equal(formatFileSize(512), '512 B');
   assert.equal(formatFileSize(2048), '2 KB');
   assert.equal(formatFileSize(1_572_864), '1.5 MB');
+  assert.equal(formatFileSize(5 * 1024 * 1024 * 1024), '5.00 GB');
   assert.equal(sanitizeExternalUrl('javascript:void(0)'), null);
   assert.equal(sanitizeExternalUrl('https://bob.example/'), 'https://bob.example/');
 });

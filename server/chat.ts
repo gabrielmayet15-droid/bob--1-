@@ -1,15 +1,20 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { GoogleGenAI } from '@google/genai';
 import {
   BOB_MODELS,
   BOB_SYSTEM_INSTRUCTION,
+  GEMINI_FILE_API_CHUNK_BYTES,
   SEARCH_GROUNDING_CONFIG,
   SERVER_LIMITS,
   type BobMode,
 } from './config.ts';
+import { getCompletedUpload } from './uploads.ts';
 import {
+  classifyMimeType,
   createRateLimiter,
   extractGroundingSources,
-  isAllowedMimeType,
   sanitizeUrl,
   validateChatPayload,
   type GroundingSource,
@@ -82,21 +87,188 @@ export function getGeminiClient(): GoogleGenAI | null {
   });
 }
 
-function buildContentBlocks(text: string, attachments?: IncomingAttachment[]) {
+function formatBytesReadable(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+async function waitForFileActive(ai: GoogleGenAI, fileName: string, timeoutMs = 60000) {
+  const deadline = Date.now() + timeoutMs;
+  let current = await ai.files.get({ name: fileName });
+  while (current.state === 'PROCESSING' && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 1500));
+    current = await ai.files.get({ name: fileName });
+  }
+  return current;
+}
+
+async function splitFileIntoParts(
+  filePath: string,
+  totalBytes: number,
+  maxPartBytes: number,
+): Promise<string[]> {
+  const partPaths: string[] = [];
+  const fh = await fs.promises.open(filePath, 'r');
+  const bufSize = 8 * 1024 * 1024;
+  const buf = Buffer.allocUnsafe(bufSize);
+
+  try {
+    let offset = 0;
+    let partIndex = 0;
+    while (offset < totalBytes) {
+      const partPath = path.join(
+        os.tmpdir(),
+        `bob-part-${Date.now()}-${partIndex}-${Math.random().toString(36).slice(2, 8)}.bin`,
+      );
+      const out = fs.createWriteStream(partPath);
+      let writtenInPart = 0;
+
+      while (offset < totalBytes && writtenInPart < maxPartBytes) {
+        const toRead = Math.min(bufSize, maxPartBytes - writtenInPart, totalBytes - offset);
+        const { bytesRead } = await fh.read(buf, 0, toRead, offset);
+        if (bytesRead === 0) break;
+        const slice = buf.subarray(0, bytesRead);
+        if (!out.write(slice)) {
+          await new Promise<void>((resolve) => out.once('drain', resolve));
+        }
+        offset += bytesRead;
+        writtenInPart += bytesRead;
+      }
+
+      await new Promise<void>((resolve, reject) => {
+        out.end(() => resolve());
+        out.on('error', reject);
+      });
+      partPaths.push(partPath);
+      partIndex += 1;
+    }
+  } finally {
+    await fh.close();
+  }
+
+  return partPaths;
+}
+
+async function buildUploadedAttachmentBlocks(
+  ai: GoogleGenAI,
+  att: IncomingAttachment,
+  tempFilesToDelete: string[],
+): Promise<Array<Record<string, unknown>>> {
+  const session = att.uploadId ? getCompletedUpload(att.uploadId) : null;
+  if (!session) {
+    return [
+      {
+        type: 'text',
+        text: `[Attached file: ${att.name} (${att.mimeType}) — upload session unavailable]`,
+      },
+    ];
+  }
+
+  const kind = classifyMimeType(att.mimeType);
+  const size = session.expectedSize;
+
+  if (kind === 'binary') {
+    const fh = await fs.promises.open(session.filePath, 'r');
+    const sampleBuf = Buffer.alloc(Math.min(4096, size));
+    try {
+      if (sampleBuf.length > 0) {
+        await fh.read(sampleBuf, 0, sampleBuf.length, 0);
+      }
+    } finally {
+      await fh.close();
+    }
+    const printable = sampleBuf
+      .toString('utf8')
+      .replace(/[^\x20-\x7E\n\r\t]/g, '.')
+      .slice(0, 1200);
+    return [
+      {
+        type: 'text',
+        text: `[Attached binary file: ${att.name}, MIME: ${att.mimeType}, Size: ${formatBytesReadable(size)} (${size} bytes)]\n[First bytes preview]\n${printable}\n[End of preview]`,
+      },
+    ];
+  }
+
+  // Small text files can be inlined directly without a Files API roundtrip
+  if (kind === 'text' && size <= 100 * 1024) {
+    const textContent = await fs.promises.readFile(session.filePath, 'utf8');
+    return [
+      {
+        type: 'text',
+        text: `[Attached file: ${att.name}]\n${textContent}\n[End of attached file]`,
+      },
+    ];
+  }
+
+  // For files <= ~1.9 GB, upload directly to Gemini Files API; for >1.9 GB (up to 5 GB), split into <=1.9 GB parts.
+  const uploadMime = kind === 'text' ? 'text/plain' : att.mimeType;
+  const contentType = kind === 'text' ? 'document' : kind;
+
+  const partPaths =
+    size <= GEMINI_FILE_API_CHUNK_BYTES
+      ? [session.filePath]
+      : await splitFileIntoParts(session.filePath, size, GEMINI_FILE_API_CHUNK_BYTES);
+
+  if (partPaths.length > 1) {
+    tempFilesToDelete.push(...partPaths);
+  }
+
+  const blocks: Array<Record<string, unknown>> = [];
+  if (partPaths.length > 1) {
+    blocks.push({
+      type: 'text',
+      text: `[Attached large file: ${att.name}, total size ${formatBytesReadable(size)}, split into ${partPaths.length} parts for processing]`,
+    });
+  }
+
+  for (let i = 0; i < partPaths.length; i++) {
+    const displayName =
+      partPaths.length > 1 ? `${att.name} (part ${i + 1}/${partPaths.length})` : att.name;
+    let uploaded = await ai.files.upload({
+      file: partPaths[i],
+      config: {
+        mimeType: uploadMime,
+        displayName,
+      },
+    });
+    if (uploaded.name && uploaded.state === 'PROCESSING') {
+      uploaded = await waitForFileActive(ai, uploaded.name);
+    }
+    if (uploaded.uri) {
+      blocks.push({
+        type: contentType,
+        uri: uploaded.uri,
+        mime_type: uploaded.mimeType ?? uploadMime,
+      });
+    }
+  }
+
+  return blocks;
+}
+
+async function buildContentBlocks(
+  ai: GoogleGenAI,
+  text: string,
+  attachments: IncomingAttachment[] | undefined,
+  tempFilesToDelete: string[],
+) {
   const blocks: Array<Record<string, unknown>> = [];
 
   if (attachments && attachments.length > 0) {
     for (const att of attachments) {
-      const kind = isAllowedMimeType(att.mimeType);
-      if (kind === 'image') {
+      if (att.uploadId) {
+        const uploadedBlocks = await buildUploadedAttachmentBlocks(ai, att, tempFilesToDelete);
+        blocks.push(...uploadedBlocks);
+        continue;
+      }
+
+      if (!att.data) continue;
+      const kind = classifyMimeType(att.mimeType);
+      if (kind === 'image' || kind === 'document' || kind === 'audio' || kind === 'video') {
         blocks.push({
-          type: 'image',
-          mime_type: att.mimeType,
-          data: att.data,
-        });
-      } else if (kind === 'document') {
-        blocks.push({
-          type: 'document',
+          type: kind,
           mime_type: att.mimeType,
           data: att.data,
         });
@@ -105,6 +277,17 @@ function buildContentBlocks(text: string, attachments?: IncomingAttachment[]) {
         blocks.push({
           type: 'text',
           text: `[Attached file: ${att.name}]\n${decoded}\n[End of attached file]`,
+        });
+      } else {
+        const rawBuf = Buffer.from(att.data, 'base64');
+        const preview = rawBuf
+          .subarray(0, 4096)
+          .toString('utf8')
+          .replace(/[^\x20-\x7E\n\r\t]/g, '.')
+          .slice(0, 1200);
+        blocks.push({
+          type: 'text',
+          text: `[Attached binary file: ${att.name}, MIME: ${att.mimeType}, Size: ${formatBytesReadable(rawBuf.length)}]\n${preview}`,
         });
       }
     }
@@ -119,27 +302,34 @@ function buildContentBlocks(text: string, attachments?: IncomingAttachment[]) {
   return blocks;
 }
 
-function buildInteractionInput(messages: IncomingMessage[]) {
+async function buildInteractionInput(
+  ai: GoogleGenAI,
+  messages: IncomingMessage[],
+  tempFilesToDelete: string[],
+) {
   if (messages.length === 1) {
     const only = messages[0];
     if (!only.attachments || only.attachments.length === 0) {
       return only.text;
     }
-    return buildContentBlocks(only.text, only.attachments);
+    return buildContentBlocks(ai, only.text, only.attachments, tempFilesToDelete);
   }
 
-  return messages.map((msg) => {
+  const result: Array<Record<string, unknown>> = [];
+  for (const msg of messages) {
     if (msg.role === 'user') {
-      return {
+      result.push({
         type: 'user_input',
-        content: buildContentBlocks(msg.text, msg.attachments),
-      };
+        content: await buildContentBlocks(ai, msg.text, msg.attachments, tempFilesToDelete),
+      });
+    } else {
+      result.push({
+        type: 'model_output',
+        content: [{ type: 'text', text: msg.text }],
+      });
     }
-    return {
-      type: 'model_output',
-      content: [{ type: 'text', text: msg.text }],
-    };
-  });
+  }
+  return result;
 }
 
 function mapGeminiError(err: unknown): { status: number; message: string } {
@@ -245,14 +435,16 @@ export async function streamGeminiChat(options: {
     });
   };
 
+  const tempFilesToDelete: string[] = [];
   try {
     const attemptSearch =
       SEARCH_GROUNDING_CONFIG.enabled && useSearch && Date.now() >= searchCooldownUntil;
     emitEvent({ type: 'meta', mode, searching: attemptSearch });
 
+    const interactionInput = await buildInteractionInput(ai, messages, tempFilesToDelete);
     const baseParams: Record<string, unknown> = {
       model: spec.model,
-      input: buildInteractionInput(messages),
+      input: interactionInput,
       system_instruction: BOB_SYSTEM_INSTRUCTION,
       generation_config: {
         thinking_level: spec.thinkingLevel,
@@ -338,6 +530,10 @@ export async function streamGeminiChat(options: {
       const mapped = mapGeminiError(err);
       console.error('[Bob /api/chat error]', mapped.status, err instanceof Error ? err.message : err);
       emitEvent({ type: 'error', message: mapped.message });
+    }
+  } finally {
+    for (const tempPath of tempFilesToDelete) {
+      fs.promises.unlink(tempPath).catch(() => {});
     }
   }
 }

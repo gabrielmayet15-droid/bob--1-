@@ -221,7 +221,7 @@ const en: SiteTranslations = {
     removeAttachmentAria: (name) => `Remove ${name}`,
     maxFilesError: (max) => `Up to ${max} files at a time.`,
     unsupportedFileError: (name) => `I can read images, PDFs, and text files. Skipping "${name}".`,
-    fileTooLargeError: (name) => `"${name}" is over 6 MB. Mind sending a smaller copy?`,
+    fileTooLargeError: (name) => `"${name}" is over 5 GB. Mind sending a smaller copy?`,
     fileReadError: (name) => `Couldn't read "${name}". Try attaching it again.`,
   },
   drawer: {
@@ -475,7 +475,7 @@ const fr: SiteTranslations = {
     unsupportedFileError: (name) =>
       `Je peux lire les images, les PDF et les fichiers texte. « ${name} » ignoré.`,
     fileTooLargeError: (name) =>
-      `« ${name} » dépasse 6 Mo. Vous pouvez envoyer une copie plus légère ?`,
+      `« ${name} » dépasse 5 Go. Vous pouvez envoyer une copie plus légère ?`,
     fileReadError: (name) => `Impossible de lire « ${name} ». Réessayez de le joindre.`,
   },
   drawer: {
@@ -730,7 +730,7 @@ const it: SiteTranslations = {
     unsupportedFileError: (name) =>
       `Posso leggere immagini, PDF e file di testo. Salto "${name}".`,
     fileTooLargeError: (name) =>
-      `"${name}" supera i 6 MB. Puoi inviare una copia più leggera?`,
+      `"${name}" supera i 5 GB. Puoi inviare una copia più leggera?`,
     fileReadError: (name) => `Impossibile leggere "${name}". Prova ad allegarlo di nuovo.`,
   },
   drawer: {
@@ -984,7 +984,7 @@ const es: SiteTranslations = {
     unsupportedFileError: (name) =>
       `Puedo leer imágenes, PDF y archivos de texto. Omitiendo "${name}".`,
     fileTooLargeError: (name) =>
-      `"${name}" supera los 6 MB. ¿Puedes enviar una copia más pequeña?`,
+      `"${name}" supera los 5 GB. ¿Puedes enviar una copia más pequeña?`,
     fileReadError: (name) => `No pude leer "${name}". Intenta adjuntarlo de nuevo.`,
   },
   drawer: {
@@ -1238,7 +1238,7 @@ const zh: SiteTranslations = {
     unsupportedFileError: (name) =>
       `我可以读取图片、PDF 和文本文件。已跳过「${name}」。`,
     fileTooLargeError: (name) =>
-      `「${name}」超过了 6 MB，能发一个小一点的副本吗？`,
+      `「${name}」超过了 5 GB，能发一个小一点的副本吗？`,
     fileReadError: (name) => `无法读取「${name}」，请重新添加试试。`,
   },
   drawer: {
@@ -1491,7 +1491,7 @@ const ja: SiteTranslations = {
     unsupportedFileError: (name) =>
       `画像、PDF、テキストファイルに対応しています。「${name}」はスキップしました。`,
     fileTooLargeError: (name) =>
-      `「${name}」は 6 MB を超えています。もう少し小さいファイルにできますか？`,
+      `「${name}」は 5 GB を超えています。もう少し小さいファイルにできますか？`,
     fileReadError: (name) => `「${name}」を読み込めませんでした。もう一度添付してみてください。`,
   },
   drawer: {

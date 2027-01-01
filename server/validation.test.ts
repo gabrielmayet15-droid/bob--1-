@@ -1,5 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Readable } from 'node:stream';
+import { FIVE_GIGABYTES } from './config';
+import {
+  completeUpload,
+  deleteUpload,
+  initUpload,
+  writeUploadChunk,
+} from './uploads';
 import {
   createRateLimiter,
   estimateBase64Bytes,
@@ -48,17 +56,17 @@ test('validateChatPayload enforces non-empty user turn, length limits, and mime 
   });
   assert.equal(tooLong.ok, false);
 
-  const badMime = validateChatPayload({
+  const anyMime = validateChatPayload({
     mode: 'regular',
     messages: [
       {
         role: 'user',
         text: 'check this',
-        attachments: [{ name: 'bad.exe', mimeType: 'application/x-msdownload', data: 'AAAA' }],
+        attachments: [{ name: 'archive.bin', mimeType: 'application/octet-stream', data: 'AAAA' }],
       },
     ],
   });
-  assert.equal(badMime.ok, false);
+  assert.equal(anyMime.ok, true);
 
   const goodTextFile = validateChatPayload({
     mode: 'regular',
@@ -109,4 +117,46 @@ test('createRateLimiter enforces sliding window limit', () => {
   assert.equal(check('ip1', 400).allowed, false);
   assert.equal(check('ip2', 400).allowed, true);
   assert.equal(check('ip1', 1100).allowed, true);
+});
+
+test('chunked uploads accept up to 5 GB, reject >5 GB, and validate in chat payload', async () => {
+  const tooBig = await initUpload({
+    name: 'huge.bin',
+    mimeType: 'application/octet-stream',
+    size: FIVE_GIGABYTES + 1,
+  });
+  assert.equal(tooBig.ok, false);
+  if (!tooBig.ok) {
+    assert.equal(tooBig.status, 413);
+  }
+
+  const init = await initUpload({
+    name: 'dataset.csv',
+    mimeType: 'text/csv',
+    size: 11,
+  });
+  assert.equal(init.ok, true);
+  if (!init.ok) return;
+
+  const part1 = await writeUploadChunk(init.uploadId, 0, Readable.from([Buffer.from('hello ')]));
+  assert.equal(part1.ok, true);
+  const part2 = await writeUploadChunk(init.uploadId, 6, Readable.from([Buffer.from('world')]));
+  assert.equal(part2.ok, true);
+
+  const done = await completeUpload(init.uploadId);
+  assert.equal(done.ok, true);
+
+  const chatCheck = validateChatPayload({
+    mode: 'regular',
+    messages: [
+      {
+        role: 'user',
+        text: 'analyze',
+        attachments: [{ name: 'dataset.csv', mimeType: 'text/csv', uploadId: init.uploadId }],
+      },
+    ],
+  });
+  assert.equal(chatCheck.ok, true);
+
+  await deleteUpload(init.uploadId);
 });

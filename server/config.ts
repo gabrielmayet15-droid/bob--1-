@@ -31,13 +31,18 @@ export const SEARCH_GROUNDING_CONFIG = {
   cooldownAfterFailureMs: 10 * 60 * 1000, // 10 minutes before re-probing after 429/timeout
 } as const;
 
+export const FIVE_GIGABYTES = 5 * 1024 * 1024 * 1024;
+export const GEMINI_FILE_API_CHUNK_BYTES = 1900 * 1024 * 1024; // ~1.9 GB (< 2 GB Gemini Files API limit)
+export const INLINE_ATTACHMENT_MAX_BYTES = 4 * 1024 * 1024; // 4 MB inline base64 threshold
+export const UPLOAD_CHUNK_BYTES = 8 * 1024 * 1024; // 8 MB per HTTP chunk
+
 export const SERVER_LIMITS = {
   maxMessageChars: 8000,
   maxHistoryMessages: 24,
   maxHistoryTotalChars: 40000,
-  maxAttachments: 3,
-  maxAttachmentBytes: 6 * 1024 * 1024, // 6 MB decoded per file
-  maxTotalAttachmentBytes: 10 * 1024 * 1024, // 10 MB decoded total
+  maxAttachments: 10,
+  maxAttachmentBytes: FIVE_GIGABYTES, // 5 GB per file
+  maxTotalAttachmentBytes: FIVE_GIGABYTES, // 5 GB total per message
   rateLimitWindowMs: 60 * 1000,
   rateLimitMaxRequests: 25,
 } as const;

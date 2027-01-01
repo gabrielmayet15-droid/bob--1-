@@ -9,6 +9,12 @@ import {
   SECURITY_HEADERS,
   streamGeminiChat,
 } from './server/chat.ts';
+import {
+  completeUpload,
+  deleteUpload,
+  initUpload,
+  writeUploadChunk,
+} from './server/uploads.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -37,6 +43,51 @@ async function startServer() {
 
   app.get('/api/health', (_req, res) => {
     res.json(getHealthPayload());
+  });
+
+  app.post('/api/uploads/init', async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const result = await initUpload({
+      name: body.name,
+      mimeType: body.mimeType,
+      size: body.size,
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({
+      uploadId: result.uploadId,
+      chunkSize: result.chunkSize,
+      name: result.name,
+      mimeType: result.mimeType,
+      size: result.size,
+    });
+  });
+
+  app.put('/api/uploads/:uploadId/chunk', async (req, res) => {
+    const uploadId = req.params.uploadId;
+    const offset = Number(req.query.offset ?? '0');
+    const result = await writeUploadChunk(uploadId, offset, req);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ receivedBytes: result.receivedBytes });
+  });
+
+  app.post('/api/uploads/:uploadId/complete', async (req, res) => {
+    const result = await completeUpload(req.params.uploadId);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json(result);
+  });
+
+  app.delete('/api/uploads/:uploadId', async (req, res) => {
+    await deleteUpload(req.params.uploadId);
+    res.status(204).end();
   });
 
   app.post('/api/chat', async (req, res) => {

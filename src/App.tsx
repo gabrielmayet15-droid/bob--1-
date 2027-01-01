@@ -510,7 +510,8 @@ export default function App() {
                   attachments: activeAttachments.map((a) => ({
                     name: a.name,
                     mimeType: a.mimeType,
-                    data: a.data,
+                    ...(a.data ? { data: a.data } : {}),
+                    ...(a.uploadId ? { uploadId: a.uploadId, size: a.size } : {}),
                   })),
                 }
               : {}),

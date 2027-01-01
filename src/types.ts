@@ -23,7 +23,8 @@ export interface ChatAttachment {
   name: string;
   mimeType: string;
   size: number;
-  data: string; // base64 without prefix (kept for sending; stripped from large localStorage if needed)
+  data?: string; // base64 without prefix (for small inline files)
+  uploadId?: string; // server-side chunked upload ID (for large files up to 5 GB)
   previewUrl?: string; // optional data URL for image thumbnails in UI
 }
 

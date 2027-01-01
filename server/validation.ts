@@ -5,11 +5,14 @@ import {
   SERVER_LIMITS,
   type BobMode,
 } from './config.ts';
+import { getCompletedUpload, normalizeMimeType } from './uploads.ts';
 
 export interface IncomingAttachment {
   name: string;
   mimeType: string;
-  data: string; // base64 string without data: prefix
+  data?: string; // base64 string without data: prefix (for small inline files)
+  uploadId?: string; // chunked upload session ID (for large files up to 5 GB)
+  size?: number;
 }
 
 export interface IncomingMessage {
@@ -53,11 +56,29 @@ export function estimateBase64Bytes(base64: string): number {
 
 const BASE64_PATTERN = /^[A-Za-z0-9+/=\s]+$/;
 
-export function isAllowedMimeType(mimeType: string): 'image' | 'document' | 'text' | null {
-  const normalized = mimeType.trim().toLowerCase();
+export type AttachmentKind = 'image' | 'document' | 'audio' | 'video' | 'text' | 'binary';
+
+export function classifyMimeType(mimeType: string): AttachmentKind {
+  const normalized = normalizeMimeType(mimeType);
   if (ALLOWED_IMAGE_MIME_TYPES.has(normalized)) return 'image';
   if (ALLOWED_DOCUMENT_MIME_TYPES.has(normalized)) return 'document';
-  if (ALLOWED_TEXT_MIME_TYPES.has(normalized)) return 'text';
+  if (normalized.startsWith('audio/')) return 'audio';
+  if (normalized.startsWith('video/')) return 'video';
+  if (
+    ALLOWED_TEXT_MIME_TYPES.has(normalized) ||
+    normalized.startsWith('text/') ||
+    normalized === 'application/x-ndjson' ||
+    normalized === 'application/yaml' ||
+    normalized === 'application/x-yaml'
+  ) {
+    return 'text';
+  }
+  return 'binary';
+}
+
+export function isAllowedMimeType(mimeType: string): 'image' | 'document' | 'text' | null {
+  const kind = classifyMimeType(mimeType);
+  if (kind === 'image' || kind === 'document' || kind === 'text') return kind;
   return null;
 }
 
@@ -67,21 +88,38 @@ export function validateAttachment(raw: unknown): { ok: true; value: IncomingAtt
   }
   const obj = raw as Record<string, unknown>;
   const name = typeof obj.name === 'string' ? obj.name.trim().slice(0, 140) : 'file';
-  const mimeType = typeof obj.mimeType === 'string' ? obj.mimeType.trim().toLowerCase() : '';
+  const mimeType = normalizeMimeType(obj.mimeType);
+  const uploadId = typeof obj.uploadId === 'string' ? obj.uploadId.trim() : '';
   const data = typeof obj.data === 'string' ? obj.data.trim() : '';
 
-  if (!isAllowedMimeType(mimeType)) {
+  if (uploadId) {
+    const session = getCompletedUpload(uploadId);
+    if (!session) {
+      return {
+        ok: false,
+        error: `Upload for "${name}" expired or was not completed. Please attach it again.`,
+      };
+    }
+    if (session.expectedSize > SERVER_LIMITS.maxAttachmentBytes) {
+      return { ok: false, error: `"${name}" is too big for me. Keep files under 5 GB.` };
+    }
     return {
-      ok: false,
-      error: `I can only read images, PDFs, and plain text files. "${name}" isn't one of those.`,
+      ok: true,
+      value: {
+        name: session.name || name || 'file',
+        mimeType: session.mimeType || mimeType,
+        uploadId,
+        size: session.expectedSize,
+      },
     };
   }
+
   if (!data || !BASE64_PATTERN.test(data)) {
     return { ok: false, error: `Could not read "${name}". Try attaching it again.` };
   }
   const bytes = estimateBase64Bytes(data);
   if (bytes > SERVER_LIMITS.maxAttachmentBytes) {
-    return { ok: false, error: `"${name}" is too big for me. Keep files under 6 MB.` };
+    return { ok: false, error: `"${name}" is too big for me. Keep files under 5 GB.` };
   }
 
   return {
@@ -90,6 +128,7 @@ export function validateAttachment(raw: unknown): { ok: true; value: IncomingAtt
       name: name || 'file',
       mimeType,
       data: data.replace(/\s+/g, ''),
+      size: bytes,
     },
   };
 }
@@ -142,11 +181,12 @@ export function validateChatPayload(body: unknown): { ok: true; value: Validated
       for (const rawAtt of msg.attachments) {
         const res = validateAttachment(rawAtt);
         if (!res.ok) return res;
-        totalAttachmentBytes += estimateBase64Bytes(res.value.data);
+        const attBytes = res.value.size ?? (res.value.data ? estimateBase64Bytes(res.value.data) : 0);
+        totalAttachmentBytes += attBytes;
         if (totalAttachmentBytes > SERVER_LIMITS.maxTotalAttachmentBytes) {
           return {
             ok: false,
-            error: 'Those files together are too large. Keep the total under 10 MB.',
+            error: 'Those files together are too large. Keep the total under 5 GB.',
           };
         }
         validated.push(res.value);
