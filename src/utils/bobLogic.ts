@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatSession } from '../types';
+import type { ChatMessage, ChatSession, ThemePreference } from '../types';
 
 export const SLEEPY_IDLE_MS = 2 * 60 * 1000; // 2 minutes
 
@@ -48,6 +48,42 @@ export function isHalloweenSeason(date: Date = new Date()): boolean {
   const month = date.getMonth(); // 9 = Oct, 10 = Nov
   const day = date.getDate();
   return (month === 9 && day >= 20) || (month === 10 && day <= 10);
+}
+
+export const THEME_ADMIN_EMAIL = 'devg.course.ai@gmail.com';
+
+export function isThemeAdminEmail(email: string | null | undefined): boolean {
+  return typeof email === 'string' && email.trim().toLowerCase() === THEME_ADMIN_EMAIL;
+}
+
+export interface ActiveThemes {
+  isWinter: boolean;
+  isChristmas: boolean;
+  isEaster: boolean;
+  isSummer: boolean;
+  isHalloween: boolean;
+}
+
+export function resolveActiveThemes(
+  preference: ThemePreference = 'auto',
+  date: Date = new Date(),
+): ActiveThemes {
+  if (preference === 'auto') {
+    return {
+      isWinter: isWinterSeason(date),
+      isChristmas: isChristmasSeason(date),
+      isEaster: isEasterSeason(date),
+      isSummer: isSummerSeason(date),
+      isHalloween: isHalloweenSeason(date),
+    };
+  }
+  return {
+    isWinter: preference === 'winter' || preference === 'christmas',
+    isChristmas: preference === 'christmas',
+    isEaster: preference === 'easter',
+    isSummer: preference === 'summer',
+    isHalloween: preference === 'halloween',
+  };
 }
 
 export interface Point {

@@ -13,6 +13,15 @@ export type AppView = 'chat' | 'why';
 
 export type SiteLanguage = 'en' | 'fr' | 'it' | 'es' | 'zh' | 'ja';
 
+export type ThemePreference =
+  | 'auto'
+  | 'default'
+  | 'winter'
+  | 'christmas'
+  | 'easter'
+  | 'summer'
+  | 'halloween';
+
 export interface GroundingSource {
   title: string;
   url: string;

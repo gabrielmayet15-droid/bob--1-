@@ -22,17 +22,15 @@ import type {
   ChatSession,
   GroundingSource,
   SiteLanguage,
+  ThemePreference,
 } from './types';
 import {
   createChatSession,
   createId,
   deriveChatTitle,
   formatFileSize,
-  isChristmasSeason,
-  isEasterSeason,
-  isHalloweenSeason,
-  isSummerSeason,
-  isWinterSeason,
+  isThemeAdminEmail,
+  resolveActiveThemes,
   SLEEPY_IDLE_MS,
 } from './utils/bobLogic';
 import { getTranslations } from './utils/i18n';
@@ -55,12 +53,14 @@ import {
   loadProUnlockedAt,
   loadSessions,
   loadSoundEnabled,
+  loadThemePreference,
   saveActiveChatId,
   saveLanguage,
   saveMode,
   saveProUnlockedAt,
   saveSessions,
   saveSoundEnabled,
+  saveThemePreference,
 } from './utils/storage';
 import { playBobChime, playBobPop } from './utils/sound';
 import { AmbientBackdrop } from './components/AmbientBackdrop';
@@ -76,6 +76,7 @@ import { MarkdownMessage } from './components/MarkdownMessage';
 import { ModeToggle } from './components/ModeToggle';
 import { ProUnlockModal } from './components/ProUnlockModal';
 import { SummerDecor } from './components/SummerDecor';
+import { ThemeSelector } from './components/ThemeSelector';
 import { WhyBobPage } from './components/WhyBobPage';
 
 export default function App() {
@@ -92,21 +93,25 @@ export default function App() {
   const [view, setView] = useState<AppView>('chat');
   const [scrollToTrailers, setScrollToTrailers] = useState(false);
   const [isWatchingVideo, setIsWatchingVideo] = useState(false);
-  const [isWinter, setIsWinter] = useState<boolean>(() => isWinterSeason());
-  const [isChristmas, setIsChristmas] = useState<boolean>(() => isChristmasSeason());
-  const [isEaster, setIsEaster] = useState<boolean>(() => isEasterSeason());
-  const [isSummer, setIsSummer] = useState<boolean>(() => isSummerSeason());
-  const [isHalloween, setIsHalloween] = useState<boolean>(() => isHalloweenSeason());
+  const [seasonTick, setSeasonTick] = useState(0);
+  const [themePreference, setThemePreference] = useState<ThemePreference>(() => loadThemePreference());
+  const canChooseTheme = isThemeAdminEmail(user?.email);
+  const effectiveThemePreference: ThemePreference = canChooseTheme ? themePreference : 'auto';
+  const { isWinter, isChristmas, isEaster, isSummer, isHalloween } = useMemo(
+    () => resolveActiveThemes(effectiveThemePreference),
+    [effectiveThemePreference, seasonTick],
+  );
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      setIsWinter(isWinterSeason());
-      setIsChristmas(isChristmasSeason());
-      setIsEaster(isEasterSeason());
-      setIsSummer(isSummerSeason());
-      setIsHalloween(isHalloweenSeason());
+      setSeasonTick((tick) => tick + 1);
     }, 60_000);
     return () => window.clearInterval(id);
+  }, []);
+
+  const handleThemeChange = useCallback((nextTheme: ThemePreference) => {
+    setThemePreference(nextTheme);
+    saveThemePreference(nextTheme);
   }, []);
   const [proUnlockedAt, setProUnlockedAt] = useState<number | null>(() => loadProUnlockedAt(null));
   const [proModalOpen, setProModalOpen] = useState(false);
@@ -1085,6 +1090,9 @@ export default function App() {
           mode={mode}
           language={language}
           onLanguageChange={handleLanguageChange}
+          canChooseTheme={canChooseTheme}
+          themePreference={themePreference}
+          onThemeChange={handleThemeChange}
           scrollToTrailers={scrollToTrailers}
           onVideoPlayingChange={setIsWatchingVideo}
           christmasTheme={isChristmas}
@@ -1159,6 +1167,14 @@ export default function App() {
             <History className="w-4 h-4" />
             <span className="hidden sm:inline">{t.header.history}</span>
           </button>
+
+          {canChooseTheme && (
+            <ThemeSelector
+              theme={themePreference}
+              mode={mode}
+              onChange={handleThemeChange}
+            />
+          )}
 
           <LanguageSelector
             language={language}

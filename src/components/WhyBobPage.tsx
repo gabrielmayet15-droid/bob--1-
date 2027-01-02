@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Film, Sparkles } from 'lucide-react';
-import type { BobMode, SiteLanguage } from '../types';
+import type { BobMode, SiteLanguage, ThemePreference } from '../types';
 import { getTranslations } from '../utils/i18n';
 import { Bob } from './Bob';
 import { ChristmasPresents } from './ChristmasPresents';
 import { LanguageSelector } from './LanguageSelector';
 import { SummerDecor } from './SummerDecor';
+import { ThemeSelector } from './ThemeSelector';
 
 interface WhyBobPageProps {
   mode: BobMode;
   language: SiteLanguage;
   onLanguageChange: (lang: SiteLanguage) => void;
+  canChooseTheme?: boolean;
+  themePreference?: ThemePreference;
+  onThemeChange?: (theme: ThemePreference) => void;
   onTalkToBob: () => void;
   scrollToTrailers?: boolean;
   onVideoPlayingChange?: (playing: boolean) => void;
@@ -281,6 +285,9 @@ export function WhyBobPage({
   mode,
   language,
   onLanguageChange,
+  canChooseTheme = false,
+  themePreference = 'auto',
+  onThemeChange,
   onTalkToBob,
   scrollToTrailers = false,
   onVideoPlayingChange,
@@ -470,6 +477,13 @@ export function WhyBobPage({
         </span>
 
         <div className="flex items-center gap-2 shrink-0">
+          {canChooseTheme && onThemeChange && (
+            <ThemeSelector
+              theme={themePreference}
+              mode={mode}
+              onChange={onThemeChange}
+            />
+          )}
           <LanguageSelector
             language={language}
             mode={mode}

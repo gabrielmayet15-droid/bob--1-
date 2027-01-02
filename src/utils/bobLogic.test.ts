@@ -9,7 +9,9 @@ import {
   isHalloweenSeason,
   isSleepyAfterIdle,
   isSummerSeason,
+  isThemeAdminEmail,
   isWinterSeason,
+  resolveActiveThemes,
   safeParseSessions,
   sanitizeExternalUrl,
   WHY_BOB_REASONS,
@@ -126,4 +128,44 @@ test('isHalloweenSeason is active from October 20 through November 10 inclusive'
   assert.equal(isHalloweenSeason(new Date(2027, 10, 1, 12, 0)), true); // Nov 1
   assert.equal(isHalloweenSeason(new Date(2027, 10, 10, 23, 59)), true); // Nov 10
   assert.equal(isHalloweenSeason(new Date(2027, 10, 11, 0, 0)), false); // Nov 11
+});
+
+test('isThemeAdminEmail matches devg.course.ai@gmail.com case-insensitively', () => {
+  assert.equal(isThemeAdminEmail('devg.course.ai@gmail.com'), true);
+  assert.equal(isThemeAdminEmail('  DEVG.COURSE.AI@gmail.com '), true);
+  assert.equal(isThemeAdminEmail('other@gmail.com'), false);
+  assert.equal(isThemeAdminEmail(null), false);
+  assert.equal(isThemeAdminEmail(undefined), false);
+});
+
+test('resolveActiveThemes respects explicit overrides and falls back to calendar in auto mode', () => {
+  const summerDate = new Date(2027, 6, 15, 12, 0);
+  assert.deepEqual(resolveActiveThemes('auto', summerDate), {
+    isWinter: false,
+    isChristmas: false,
+    isEaster: false,
+    isSummer: true,
+    isHalloween: false,
+  });
+  assert.deepEqual(resolveActiveThemes('default', summerDate), {
+    isWinter: false,
+    isChristmas: false,
+    isEaster: false,
+    isSummer: false,
+    isHalloween: false,
+  });
+  assert.deepEqual(resolveActiveThemes('christmas', summerDate), {
+    isWinter: true,
+    isChristmas: true,
+    isEaster: false,
+    isSummer: false,
+    isHalloween: false,
+  });
+  assert.deepEqual(resolveActiveThemes('halloween', summerDate), {
+    isWinter: false,
+    isChristmas: false,
+    isEaster: false,
+    isSummer: false,
+    isHalloween: true,
+  });
 });

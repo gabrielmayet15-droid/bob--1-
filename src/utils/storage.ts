@@ -1,4 +1,4 @@
-import type { BobMode, ChatSession, SiteLanguage } from '../types';
+import type { BobMode, ChatSession, SiteLanguage, ThemePreference } from '../types';
 import { safeParseSessions, stripHeavyAttachmentsForStorage } from './bobLogic';
 
 const SESSIONS_KEY = 'bob.chats.v1';
@@ -7,6 +7,16 @@ const SOUND_KEY = 'bob.sound.v1';
 const ACTIVE_CHAT_KEY = 'bob.activeChat.v1';
 const LANGUAGE_KEY = 'bob.language.v1';
 const SUPPORTED_LANGUAGES = new Set<SiteLanguage>(['en', 'fr', 'it', 'es', 'zh', 'ja']);
+const THEME_PREFERENCE_KEY = 'bob.themePreference.v1';
+const SUPPORTED_THEMES = new Set<ThemePreference>([
+  'auto',
+  'default',
+  'winter',
+  'christmas',
+  'easter',
+  'summer',
+  'halloween',
+]);
 const PRO_UNLOCKED_PREFIX = 'bob.proUnlockedAt.v1.';
 export const PRO_UNLOCK_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -133,6 +143,26 @@ export function loadLanguage(): SiteLanguage {
 export function saveLanguage(lang: SiteLanguage): void {
   try {
     window.localStorage.setItem(LANGUAGE_KEY, lang);
+  } catch {
+    // ignore
+  }
+}
+
+export function loadThemePreference(): ThemePreference {
+  try {
+    const raw = window.localStorage.getItem(THEME_PREFERENCE_KEY) as ThemePreference | null;
+    if (raw && SUPPORTED_THEMES.has(raw)) {
+      return raw;
+    }
+    return 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+export function saveThemePreference(theme: ThemePreference): void {
+  try {
+    window.localStorage.setItem(THEME_PREFERENCE_KEY, theme);
   } catch {
     // ignore
   }
