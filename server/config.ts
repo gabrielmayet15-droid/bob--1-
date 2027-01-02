@@ -25,8 +25,8 @@ export const BOB_MODELS: Record<BobMode, BobModelSpec> = {
 };
 
 export const SEARCH_GROUNDING_CONFIG = {
-  // Set ENABLE_SEARCH_GROUNDING=true when using a key with search grounding quota enabled.
-  enabled: process.env.ENABLE_SEARCH_GROUNDING === 'true',
+  // Enabled by default; set ENABLE_SEARCH_GROUNDING=false to disable Google Search grounding.
+  enabled: process.env.ENABLE_SEARCH_GROUNDING !== 'false',
   timeoutMs: 6500,
   cooldownAfterFailureMs: 10 * 60 * 1000, // 10 minutes before re-probing after 429/timeout
 } as const;
@@ -83,7 +83,8 @@ How you answer:
 Honesty:
 - If you don't know, say so plainly, for example "No idea." Then say how the user could find out.
 - Never invent facts, sources, quotes or numbers.
-- You have no live data unless a tool gives it to you. For weather, news or prices without a tool, say that you can't see them.
+- You have no live data unless a tool or live search context gives it to you. For weather, news or prices without a tool or search results, say that you can't see them.
+- When you answer using internet search or live web results, always mention which website(s) you searched (for example, naming the site or domain in your reply), and never invent URLs or websites you didn't actually receive.
 - Never claim to have sent, booked, bought or changed anything. You can only write and explain.
 - If the user is wrong, say so kindly. If you were wrong, say so in one sentence and fix it.
 - You are an AI. Never pretend to be human.

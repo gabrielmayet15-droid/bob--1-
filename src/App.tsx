@@ -5,6 +5,7 @@ import {
   ExternalLink,
   FileText,
   Film,
+  Globe,
   History,
   LogIn,
   RotateCcw,
@@ -1514,22 +1515,42 @@ export default function App() {
                       )}
                     </div>
 
-                    {/* Grounding sources rendered as small clean links */}
+                    {/* Grounding sources rendered as small clean links showing the website searched */}
                     {!isUser && msg.sources && msg.sources.length > 0 && (
-                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs text-[#8C8C92]">
-                        <span>{t.chat.sources}</span>
-                        {msg.sources.map((src) => (
-                          <a
-                            key={src.url}
-                            href={src.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[#F5F2EC]/80 hover:text-white underline underline-offset-2 transition-colors"
-                          >
-                            <span className="truncate max-w-[180px]">{src.title}</span>
-                            <ExternalLink className="w-3 h-3 shrink-0" />
-                          </a>
-                        ))}
+                      <div className="mt-2 flex flex-wrap items-center gap-2 px-1 text-xs text-[#8C8C92]">
+                        <span className="inline-flex items-center gap-1">
+                          <Globe className="w-3 h-3 shrink-0" />
+                          <span>{t.chat.sources}</span>
+                        </span>
+                        {msg.sources.map((src) => {
+                          let hostname = '';
+                          try {
+                            hostname = new URL(src.url).hostname.replace(/^www\./, '');
+                          } catch {
+                            hostname = '';
+                          }
+                          const showHostname =
+                            hostname &&
+                            !src.title.toLowerCase().includes(hostname.toLowerCase());
+                          return (
+                            <a
+                              key={src.url}
+                              href={src.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={src.url}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-white/6 hover:bg-white/12 px-2.5 py-0.5 text-[#F5F2EC]/85 hover:text-white transition-colors"
+                            >
+                              <span className="truncate max-w-[160px]">{src.title}</span>
+                              {showHostname && (
+                                <span className="text-[11px] text-[#8C8C92] shrink-0">
+                                  ({hostname})
+                                </span>
+                              )}
+                              <ExternalLink className="w-3 h-3 shrink-0 opacity-75" />
+                            </a>
+                          );
+                        })}
                       </div>
                     )}
 

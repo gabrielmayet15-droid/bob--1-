@@ -227,7 +227,7 @@ export function validateChatPayload(body: unknown): { ok: true; value: Validated
 }
 
 const CURRENT_INFO_REGEX =
-  /\b(weather|rain|forecast|temperature|news|headline|headlines|today|tonight|tomorrow|yesterday|this week|this month|this year|latest|current|currently|right now|live score|score of|who won|stock|price of|exchange rate|release date|released|election|president|prime minister|ceo of|standings|update on|breaking|2025|2026|2027|search for|look up)\b/i;
+  /\b(weather|rain|raining|forecast|temperature|snow|humidity|wind|météo|meteo|temps|pluie|tempo|pioggia|clima|lluvia|tiempo|news|actualités|notizie|noticias|headline|headlines|today|tonight|tomorrow|yesterday|this week|this month|this year|latest|current|currently|right now|live score|score of|who won|who is|stock|price of|exchange rate|release date|released|election|president|prime minister|ceo of|standings|update on|breaking|2025|2026|2027|2028|search|look up|website|internet|online|chercher|cerca|buscar)\b|https?:\/\/|www\.|天気|気温|ニュース|検索|天气|气温|新闻|搜索/i;
 
 export function shouldUseSearchGrounding(text: string): boolean {
   if (!text) return false;

@@ -11,6 +11,7 @@ import {
   type BobMode,
 } from './config.ts';
 import { getCompletedUpload } from './uploads.ts';
+import { fetchInternetContext } from './webSearch.ts';
 import {
   classifyMimeType,
   createRateLimiter,
@@ -425,6 +426,20 @@ export function preflightChatRequest(body: unknown, clientIp: string): ChatPrefl
   };
 }
 
+function withWebContext(messages: IncomingMessage[], contextText: string): IncomingMessage[] {
+  if (!contextText) return messages;
+  const copy = messages.slice();
+  const lastIdx = copy.length - 1;
+  const last = copy[lastIdx];
+  if (last && last.role === 'user') {
+    copy[lastIdx] = {
+      ...last,
+      text: `${last.text}\n\n${contextText}`,
+    };
+  }
+  return copy;
+}
+
 export async function streamGeminiChat(options: {
   ai: GoogleGenAI;
   mode: BobMode;
@@ -455,9 +470,44 @@ export async function streamGeminiChat(options: {
 
   const tempFilesToDelete: string[] = [];
   try {
-    const attemptSearch =
+    const attemptGoogleSearch =
       SEARCH_GROUNDING_CONFIG.enabled && useSearch && Date.now() >= searchCooldownUntil;
-    emitEvent({ type: 'meta', mode, searching: attemptSearch });
+    emitEvent({ type: 'meta', mode, searching: useSearch });
+
+    const runWithWebFallback = async () => {
+      const lastUserText = messages[messages.length - 1]?.text ?? '';
+      let fallbackMessages = messages;
+      if (useSearch && lastUserText) {
+        const webResult = await fetchInternetContext(lastUserText);
+        for (const src of webResult.sources) {
+          addSource(src.url, src.title);
+        }
+        if (webResult.contextText) {
+          fallbackMessages = withWebContext(messages, webResult.contextText);
+        } else {
+          emitEvent({ type: 'meta', mode, searching: false });
+        }
+      } else {
+        emitEvent({ type: 'meta', mode, searching: false });
+      }
+
+      const fallbackInput = await buildInteractionInput(ai, fallbackMessages, tempFilesToDelete);
+      const plainStream = await createStreamWithTimeout(
+        ai,
+        {
+          model: spec.model,
+          input: fallbackInput,
+          system_instruction: BOB_SYSTEM_INSTRUCTION,
+          generation_config: {
+            thinking_level: spec.thinkingLevel,
+          },
+          stream: true,
+          store: false,
+        },
+        25000,
+      );
+      await consumeStream(plainStream);
+    };
 
     const interactionInput = await buildInteractionInput(ai, messages, tempFilesToDelete);
     const baseParams: Record<string, unknown> = {
@@ -510,7 +560,7 @@ export async function streamGeminiChat(options: {
       }
     };
 
-    if (attemptSearch) {
+    if (attemptGoogleSearch) {
       try {
         const searchStream = await createStreamWithTimeout(
           ai,
@@ -522,13 +572,13 @@ export async function streamGeminiChat(options: {
         if (isDisconnected()) return;
         if (!emittedAnyText && isSearchGroundingFailure(searchErr)) {
           searchCooldownUntil = Date.now() + SEARCH_GROUNDING_CONFIG.cooldownAfterFailureMs;
-          emitEvent({ type: 'meta', mode, searching: false });
-          const plainStream = await createStreamWithTimeout(ai, baseParams, 25000);
-          await consumeStream(plainStream);
+          await runWithWebFallback();
         } else {
           throw searchErr;
         }
       }
+    } else if (useSearch) {
+      await runWithWebFallback();
     } else {
       const plainStream = await createStreamWithTimeout(ai, baseParams, 25000);
       await consumeStream(plainStream);

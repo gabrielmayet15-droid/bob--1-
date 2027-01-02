@@ -29,6 +29,8 @@ test('shouldUseSearchGrounding activates on current-info prompts', () => {
   assert.equal(shouldUseSearchGrounding('Will it rain today?'), true);
   assert.equal(shouldUseSearchGrounding('Who won the latest match?'), true);
   assert.equal(shouldUseSearchGrounding('Current Bitcoin price'), true);
+  assert.equal(shouldUseSearchGrounding('Quelle est la météo à Paris ?'), true);
+  assert.equal(shouldUseSearchGrounding('Check https://example.com/status'), true);
   assert.equal(shouldUseSearchGrounding('Explain recursion like I am ten'), false);
   assert.equal(shouldUseSearchGrounding('Shorten this email for me'), false);
 });
