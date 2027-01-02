@@ -7,7 +7,7 @@ import { getTranslations } from '../utils/i18n';
 const MAX_FILES = 10;
 const MAX_BYTES_PER_FILE = 5 * 1024 * 1024 * 1024; // 5 GB
 const MAX_TOTAL_BYTES = 5 * 1024 * 1024 * 1024; // 5 GB total per message
-const INLINE_MAX_BYTES = 4 * 1024 * 1024; // 4 MB inline threshold
+const INLINE_MAX_BYTES = 10 * 1024 * 1024; // 10 MB inline threshold (fits within 16 MB JSON limit)
 const DEFAULT_CHUNK_BYTES = 8 * 1024 * 1024; // 8 MB chunks
 
 const TEXT_EXTENSIONS = new Set(['txt', 'md', 'csv', 'json', 'html', 'css', 'js', 'ts', 'tsx', 'jsx', 'xml', 'py']);
@@ -89,10 +89,28 @@ async function uploadLargeFileInChunks(
   return uploadId;
 }
 
-function readFileAsBase64(file: File): Promise<string> {
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    parts.push(String.fromCharCode(...bytes.subarray(i, i + chunkSize)));
+  }
+  return btoa(parts.join(''));
+}
+
+async function readFileAsBase64(file: File): Promise<string> {
+  if (typeof file.arrayBuffer === 'function') {
+    try {
+      const buffer = await file.arrayBuffer();
+      return arrayBufferToBase64(buffer);
+    } catch {
+      // Fall back to FileReader below
+    }
+  }
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Could not read file.'));
+    reader.onerror = () => reject(reader.error ?? new Error('Could not read file.'));
     reader.onload = () => {
       const result = String(reader.result ?? '');
       const idx = result.indexOf(',');
@@ -163,15 +181,16 @@ export function Composer({
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [value]);
 
-  const handleFiles = async (fileList: FileList | null) => {
-    if (!fileList || fileList.length === 0) return;
+  const handleFiles = async (fileList: FileList | File[] | null) => {
+    const filesArray = fileList ? Array.from(fileList) : [];
+    if (filesArray.length === 0) return;
     const remaining = MAX_FILES - attachments.length - uploadingFiles.length;
     if (remaining <= 0) {
       onFileError(t.maxFilesError(MAX_FILES));
       return;
     }
 
-    const picked = Array.from(fileList).slice(0, remaining);
+    const picked = filesArray.slice(0, remaining);
     let runningTotalBytes =
       attachments.reduce((sum, a) => sum + a.size, 0) +
       uploadingFiles.reduce((sum, u) => sum + u.size, 0);
@@ -199,8 +218,9 @@ export function Composer({
                 : undefined,
             },
           ]);
-        } catch {
-          onFileError(t.fileReadError(file.name));
+        } catch (err) {
+          const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
+          onFileError(`${t.fileReadError(file.name)}${detail}`);
         }
       } else {
         const tempId = createId('att');
@@ -223,8 +243,9 @@ export function Composer({
               uploadId,
             },
           ]);
-        } catch {
-          onFileError(t.fileReadError(file.name));
+        } catch (err) {
+          const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
+          onFileError(`${t.fileReadError(file.name)}${detail}`);
         } finally {
           setUploadingFiles((prev) => prev.filter((u) => u.id !== tempId));
         }
@@ -233,14 +254,16 @@ export function Composer({
   };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    void handleFiles(e.target.files);
+    const picked = e.target.files ? Array.from(e.target.files) : [];
     e.target.value = '';
+    void handleFiles(picked);
   };
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setDragging(false);
-    void handleFiles(e.dataTransfer.files);
+    const dropped = e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
+    void handleFiles(dropped);
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
