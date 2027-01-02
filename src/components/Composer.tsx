@@ -7,7 +7,7 @@ import { getTranslations } from '../utils/i18n';
 const MAX_FILES = 10;
 const MAX_BYTES_PER_FILE = 5 * 1024 * 1024 * 1024; // 5 GB
 const MAX_TOTAL_BYTES = 5 * 1024 * 1024 * 1024; // 5 GB total per message
-const INLINE_MAX_BYTES = 10 * 1024 * 1024; // 10 MB inline threshold (fits within 16 MB JSON limit)
+const INLINE_MAX_BYTES = 3 * 1024 * 1024; // 3 MB inline threshold (~4 MB base64)
 const DEFAULT_CHUNK_BYTES = 8 * 1024 * 1024; // 8 MB chunks
 
 const TEXT_EXTENSIONS = new Set(['txt', 'md', 'csv', 'json', 'html', 'css', 'js', 'ts', 'tsx', 'jsx', 'xml', 'py']);
@@ -37,6 +37,57 @@ function inferMimeType(file: File): string {
   return 'application/octet-stream';
 }
 
+class UploadEndpointUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UploadEndpointUnavailableError';
+  }
+}
+
+async function compressImageUnderLimit(file: File, maxBytes: number): Promise<{ data: string; mimeType: string; size: number } | null> {
+  if (typeof document === 'undefined' || !file.type.startsWith('image/')) return null;
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Image decode failed'));
+      el.src = objectUrl;
+    });
+
+    const maxDim = 2048;
+    const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    const width = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+    const height = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, width, height);
+
+    for (const quality of [0.85, 0.7, 0.55]) {
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, 'image/jpeg', quality),
+      );
+      if (blob && blob.size <= maxBytes) {
+        const buf = await blob.arrayBuffer();
+        return {
+          data: arrayBufferToBase64(buf),
+          mimeType: 'image/jpeg',
+          size: blob.size,
+        };
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 async function uploadLargeFileInChunks(
   file: File,
   mimeType: string,
@@ -53,7 +104,11 @@ async function uploadLargeFileInChunks(
   });
   if (!initRes.ok) {
     const errBody = (await initRes.json().catch(() => ({}))) as { error?: string };
-    throw new Error(errBody.error || 'Could not start file upload.');
+    const msg = errBody.error || `Could not start file upload (HTTP ${initRes.status}).`;
+    if (initRes.status === 404 || initRes.status === 405) {
+      throw new UploadEndpointUnavailableError(msg);
+    }
+    throw new Error(msg);
   }
   const { uploadId, chunkSize } = (await initRes.json()) as {
     uploadId: string;
@@ -241,9 +296,26 @@ export function Composer({
               mimeType,
               size: file.size,
               uploadId,
+              previewUrl: mimeType.startsWith('image/') ? URL.createObjectURL(file) : undefined,
             },
           ]);
         } catch (err) {
+          if (err instanceof UploadEndpointUnavailableError && mimeType.startsWith('image/')) {
+            const compressed = await compressImageUnderLimit(file, INLINE_MAX_BYTES);
+            if (compressed) {
+              onAddAttachments([
+                {
+                  id: tempId,
+                  name: file.name,
+                  mimeType: compressed.mimeType,
+                  size: compressed.size,
+                  data: compressed.data,
+                  previewUrl: `data:${compressed.mimeType};base64,${compressed.data}`,
+                },
+              ]);
+              continue;
+            }
+          }
           const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
           onFileError(`${t.fileReadError(file.name)}${detail}`);
         } finally {

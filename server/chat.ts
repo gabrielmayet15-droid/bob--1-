@@ -354,6 +354,24 @@ function mapGeminiError(err: unknown): { status: number; message: string } {
       message: "I couldn't reach my brain model right now. Try again in a moment?",
     };
   }
+  if (lower.includes('timeout') || lower.includes('aborted')) {
+    return {
+      status: 504,
+      message: 'That took too long to process and timed out. Try a smaller input or try again.',
+    };
+  }
+  if (
+    lower.includes('invalid_argument') ||
+    lower.includes('unsupported') ||
+    lower.includes('400') ||
+    lower.includes('payload') ||
+    lower.includes('too large')
+  ) {
+    return {
+      status: 400,
+      message: 'The model could not process that input format or size. Try a different file or smaller chunk.',
+    };
+  }
   return {
     status: 500,
     message: 'Something broke on my side. Try again?',

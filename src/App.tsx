@@ -574,14 +574,17 @@ export default function App() {
         });
 
         if (!response.ok) {
-          let errMsg = 'Something broke on my side. Try again?';
+          let errMsg = `Something broke on my side (HTTP ${response.status}). Try again?`;
+          if (response.status === 413) {
+            errMsg = 'That message or attachment is too large for the server to accept (413).';
+          }
           try {
             const payload = (await response.json()) as { error?: string };
             if (payload && typeof payload.error === 'string' && payload.error.trim()) {
               errMsg = payload.error.trim();
             }
           } catch {
-            // keep default error
+            // keep status-aware fallback error
           }
           hadError = true;
           finalAssistantSnapshot = {
@@ -760,7 +763,8 @@ export default function App() {
           await persistFinalReply(finalAssistantSnapshot);
           return;
         }
-        const fallback = 'Something broke on my side. Try again?';
+        const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
+        const fallback = `Something broke on my side${detail}. Try again?`;
         finalAssistantSnapshot = {
           ...finalAssistantSnapshot,
           text: fallback,
