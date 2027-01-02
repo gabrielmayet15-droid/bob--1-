@@ -11,7 +11,7 @@ import {
   type BobMode,
 } from './config.ts';
 import { getCompletedUpload } from './uploads.ts';
-import { fetchInternetContext } from './webSearch.ts';
+import { fetchInternetContext, fetchSecureWebsite } from './webSearch.ts';
 import {
   classifyMimeType,
   createRateLimiter,
@@ -426,6 +426,51 @@ export function preflightChatRequest(body: unknown, clientIp: string): ChatPrefl
   };
 }
 
+const WEB_SEARCH_TOOLS = [
+  {
+    type: 'function',
+    name: 'search_web',
+    description:
+      'Search secure HTTPS websites on the internet for live information (weather, news, facts, prices, etc.). If previous results were irrelevant (e.g. a song instead of weather), call this again with a clearer query and exclude_domains to search other websites.',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'The search query' },
+        exclude_domains: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Domains to exclude because they did not have an appropriate answer',
+        },
+      },
+      required: ['query'],
+    },
+  },
+  {
+    type: 'function',
+    name: 'fetch_website',
+    description: 'Fetch and read the text content of a specific secure (https://) website URL.',
+    parameters: {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: 'The https:// URL to read' },
+      },
+      required: ['url'],
+    },
+  },
+] as const;
+
+function toStepArray(input: unknown): Array<Record<string, unknown>> {
+  if (Array.isArray(input)) {
+    return input.slice() as Array<Record<string, unknown>>;
+  }
+  return [
+    {
+      type: 'user_input',
+      content: [{ type: 'text', text: String(input ?? '') }],
+    },
+  ];
+}
+
 function withWebContext(messages: IncomingMessage[], contextText: string): IncomingMessage[] {
   if (!contextText) return messages;
   const copy = messages.slice();
@@ -484,29 +529,153 @@ export async function streamGeminiChat(options: {
         }
         if (webResult.contextText) {
           fallbackMessages = withWebContext(messages, webResult.contextText);
-        } else {
-          emitEvent({ type: 'meta', mode, searching: false });
         }
-      } else {
-        emitEvent({ type: 'meta', mode, searching: false });
       }
 
-      const fallbackInput = await buildInteractionInput(ai, fallbackMessages, tempFilesToDelete);
-      const plainStream = await createStreamWithTimeout(
-        ai,
-        {
+      const initialInput = await buildInteractionInput(ai, fallbackMessages, tempFilesToDelete);
+      let currentSteps = toStepArray(initialInput);
+
+      const executeToolCall = async (call: {
+        id: string;
+        name: string;
+        arguments: Record<string, unknown>;
+      }): Promise<Record<string, unknown>> => {
+        if (call.name === 'search_web') {
+          const query = typeof call.arguments.query === 'string' ? call.arguments.query : lastUserText;
+          const excludeDomains = Array.isArray(call.arguments.exclude_domains)
+            ? call.arguments.exclude_domains.filter((d): d is string => typeof d === 'string')
+            : [];
+          const res = await fetchInternetContext(query, { excludeDomains });
+          for (const src of res.sources) {
+            addSource(src.url, src.title);
+          }
+          return {
+            type: 'function_result',
+            call_id: call.id,
+            name: call.name,
+            result: res.contextText || 'No relevant results found. Try a different query or exclude_domains.',
+          };
+        }
+        if (call.name === 'fetch_website') {
+          const rawUrl = typeof call.arguments.url === 'string' ? call.arguments.url : '';
+          const page = await fetchSecureWebsite(rawUrl);
+          if (page) {
+            addSource(page.url, page.title);
+            return {
+              type: 'function_result',
+              call_id: call.id,
+              name: call.name,
+              result: `Website: ${page.url}\nTitle: ${page.title}\nContent:\n${page.excerpt}`,
+            };
+          }
+          return {
+            type: 'function_result',
+            call_id: call.id,
+            name: call.name,
+            is_error: true,
+            result: 'Could not fetch that website (must be a reachable https:// URL). Try searching another website.',
+          };
+        }
+        return {
+          type: 'function_result',
+          call_id: call.id,
+          name: call.name,
+          is_error: true,
+          result: `Unknown tool: ${call.name}`,
+        };
+      };
+
+      const maxToolRounds = useSearch ? 3 : 0;
+      for (let round = 0; round <= maxToolRounds; round++) {
+        if (isDisconnected()) break;
+        const pendingCalls: Array<{ id: string; name: string; arguments: Record<string, unknown> }> = [];
+        let completedSteps: Array<Record<string, unknown>> = [];
+
+        const streamParams: Record<string, unknown> = {
           model: spec.model,
-          input: fallbackInput,
+          input: currentSteps,
           system_instruction: BOB_SYSTEM_INSTRUCTION,
           generation_config: {
             thinking_level: spec.thinkingLevel,
           },
           stream: true,
           store: false,
-        },
-        25000,
-      );
-      await consumeStream(plainStream);
+          ...(useSearch && round < maxToolRounds ? { tools: WEB_SEARCH_TOOLS } : {}),
+        };
+
+        let stream: AsyncIterable<Record<string, unknown>>;
+        try {
+          stream = await createStreamWithTimeout(ai, streamParams, 25000);
+        } catch (toolErr) {
+          // If function tools are rejected by the upstream model, retry without tools
+          if (useSearch && round === 0 && !emittedAnyText) {
+            emitEvent({ type: 'meta', mode, searching: false });
+            const plain = await createStreamWithTimeout(
+              ai,
+              {
+                model: spec.model,
+                input: initialInput,
+                system_instruction: BOB_SYSTEM_INSTRUCTION,
+                generation_config: { thinking_level: spec.thinkingLevel },
+                stream: true,
+                store: false,
+              },
+              25000,
+            );
+            await consumeStream(plain);
+            return;
+          }
+          throw toolErr;
+        }
+
+        for await (const event of stream) {
+          if (isDisconnected()) break;
+          const eventType = event.event_type;
+          if (eventType === 'step.delta') {
+            const delta = event.delta as Record<string, unknown> | undefined;
+            if (delta && delta.type === 'text' && typeof delta.text === 'string' && delta.text.length > 0) {
+              emittedAnyText = true;
+              emitEvent({ type: 'delta', text: delta.text });
+            }
+          } else if (eventType === 'interaction.completed') {
+            const interaction = event.interaction as Record<string, unknown> | undefined;
+            if (interaction) {
+              if (Array.isArray(interaction.steps)) {
+                completedSteps = interaction.steps as Array<Record<string, unknown>>;
+                for (const step of completedSteps) {
+                  if (step && step.type === 'function_call' && typeof step.id === 'string' && typeof step.name === 'string') {
+                    pendingCalls.push({
+                      id: step.id,
+                      name: step.name,
+                      arguments:
+                        step.arguments && typeof step.arguments === 'object'
+                          ? (step.arguments as Record<string, unknown>)
+                          : {},
+                    });
+                  }
+                }
+              }
+              if (
+                pendingCalls.length === 0 &&
+                !emittedAnyText &&
+                typeof interaction.output_text === 'string' &&
+                interaction.output_text
+              ) {
+                emittedAnyText = true;
+                emitEvent({ type: 'delta', text: interaction.output_text });
+              }
+            }
+          }
+        }
+
+        if (pendingCalls.length === 0 || round === maxToolRounds) {
+          break;
+        }
+
+        emitEvent({ type: 'meta', mode, searching: true });
+        const toolResults = await Promise.all(pendingCalls.map((call) => executeToolCall(call)));
+        currentSteps = [...currentSteps, ...completedSteps, ...toolResults];
+      }
     };
 
     const interactionInput = await buildInteractionInput(ai, messages, tempFilesToDelete);
